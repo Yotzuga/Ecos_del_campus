@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEcos } from './store'
+import { distancia } from './lib'
+import { CENTRO_CAMPUS, RADIO_CAMPUS_M } from './data/lugares'
 
 /** Ubicación en vivo del celular (GPS). Necesita HTTPS (GitHub Pages lo tiene). */
 export function usePosicion(activo = true) {
@@ -30,4 +33,17 @@ export function usePosicion(activo = true) {
   }, [activo, iniciar])
 
   return { pos, error, reintentar: iniciar }
+}
+
+/**
+ * Ubicación que usa la app: la real (GPS) o la simulada del modo de prueba.
+ * fuera = true si está lejos del campus (no mostramos distancias).
+ */
+
+export function useUbicacion() {
+  const { sim } = useEcos()
+  const real = usePosicion(!sim.activo)
+  const base = sim.activo ? { pos: sim.pos, error: null, simulada: true, reintentar: () => {} } : { ...real, simulada: false }
+  const fuera = !!base.pos && distancia(base.pos, CENTRO_CAMPUS) > RADIO_CAMPUS_M
+  return { ...base, fuera }
 }

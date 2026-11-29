@@ -88,6 +88,27 @@ body {
 .pin--tenue .pin-punto {
   opacity: 0.45;
 }
+.pin--vacio .pin-punto {
+  background: #f4f1ea;
+  color: var(--color-ambar-oscuro);
+  border-color: var(--color-ambar);
+  border-width: 2px;
+}
+.pin--leido .pin-punto b,
+.pin-punto b {
+  font: 800 14px/1 'Inter Variable', sans-serif;
+}
+.zoom-lejos .pin-etiqueta {
+  display: none;
+}
+.zoom-lejos .pin--sel .pin-etiqueta,
+.zoom-lejos .pin--siguiente .pin-etiqueta {
+  display: block;
+}
+.pin-tu--sim {
+  border-style: dashed;
+  background: var(--color-ambar-oscuro);
+}
 .pin--sel .pin-punto {
   outline: 3px solid var(--color-tinta);
   outline-offset: 2px;

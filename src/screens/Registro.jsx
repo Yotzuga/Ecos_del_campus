@@ -18,11 +18,15 @@ export default function Registro() {
   const [nombre, setNombre] = useState(perfil?.seudonimo ?? '')
   const [etapa, setEtapa] = useState(perfil?.etapa ?? null)
   const [tocado, setTocado] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [errorNube, setErrorNube] = useState(null)
 
   const limpio = nombre.trim()
   const reservado = SEUDONIMOS_RESERVADOS.some((s) => s.toLowerCase() === limpio.toLowerCase())
   const valido = SEUDONIMO_RE.test(limpio) && !reservado
-  const error = !tocado || !limpio
+  const error = errorNube
+    ? errorNube
+    : !tocado || !limpio
     ? null
     : reservado
       ? 'Ese seudónimo ya está en uso. Prueba otro.'
@@ -30,9 +34,21 @@ export default function Registro() {
         ? 'Usa de 3 a 20 letras, números o _ (sin espacios).'
         : null
 
-  const empezar = () => {
-    registrar({ seudonimo: limpio, etapa })
-    nav(params.get('volver') || '/mapa', { replace: true })
+  const empezar = async () => {
+    setEnviando(true)
+    setErrorNube(null)
+    try {
+      await registrar({ seudonimo: limpio, etapa })
+      nav(params.get('volver') || '/mapa', { replace: true })
+    } catch (e) {
+      setErrorNube(
+        e?.codigo === 'ocupado'
+          ? e.message
+          : 'No pudimos conectarnos. Revisa tu conexión a internet e inténtalo otra vez.',
+      )
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
@@ -52,7 +68,10 @@ export default function Registro() {
           <input
             id="seudonimo"
             value={nombre}
-            onChange={(e) => setNombre(e.target.value.replace(/\s/g, '_'))}
+            onChange={(e) => {
+              setNombre(e.target.value.replace(/\s/g, '_'))
+              setErrorNube(null)
+            }}
             onBlur={() => setTocado(true)}
             maxLength={20}
             autoComplete="off"
@@ -62,7 +81,7 @@ export default function Registro() {
             aria-describedby="ayuda-seudonimo"
             className="h-14 min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-texto2/60"
           />
-          {valido && <CircleCheck size={22} className="text-exito" aria-label="Seudónimo válido" />}
+          {valido && !errorNube && <CircleCheck size={22} className="text-exito" aria-label="Seudónimo válido" />}
         </div>
         <p id="ayuda-seudonimo" className={`mt-2 text-[13px] ${error ? 'text-error' : 'text-texto2'}`}>
           {error ?? 'Los demás solo verán tu seudónimo. No pedimos tu nombre ni tu carrera.'}
@@ -113,8 +132,8 @@ export default function Registro() {
         </fieldset>
       </div>
       <div className="sticky bottom-0 bg-papel px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
-        <Boton disabled={!valido || !etapa} onClick={empezar}>
-          Empezar
+        <Boton disabled={!valido || !etapa || enviando} onClick={empezar}>
+          {enviando ? 'Creando…' : 'Empezar'}
         </Boton>
         {(!valido || !etapa) && (
           <p className="mt-2 text-center text-[13px] text-texto2">Elige un seudónimo y tu etapa para continuar.</p>

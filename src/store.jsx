@@ -1,67 +1,90 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { HISTORIAS_SEMILLA } from './data/historias'
 import { LUGARES } from './data/lugares'
+import { borrarSesion, crearContinuacion, crearHistoria, escucharEcos, escucharSesion, reservarSeudonimo } from './firebase'
 
-// Todo vive en este celular (localStorage). No hay servidor.
-const CLAVE = 'ecos-del-campus:v1'
+// En el celular: perfil, progreso de lectura, lugares desbloqueados, borradores y ajustes de prueba.
+// En Firebase (compartido): historias y partes que escriben los usuarios.
+const CLAVE = 'ecos-del-campus:v2'
 
 const INICIAL = {
-  perfil: null, // { seudonimo, etapa: 'cachimbo' | 'veterano' }
-  desbloqueados: [], // ids de lugares cuyo QR se escaneó
+  perfil: null, // { seudonimo, etapa }
+  desbloqueados: [], // lugares desbloqueados (QR, código o GPS)
   leidas: [], // ids de partes leídas
-  ultimoQR: null, // { lugar, t }
-  nuevas: [], // historias iniciadas por el usuario
-  continuaciones: [], // { historiaId, parte }
-  coords: {}, // ajustes de coordenadas hechos en #/calibrar
+  ultimoQR: null, // { lugar, t } última verificación de presencia
+  coords: {}, // ajustes hechos en #/calibrar
+  sim: { activo: false, pos: null }, // ubicación simulada (modo de prueba)
+  borradores: {}, // textos guardados si falla la publicación
+  ayudaVista: false,
 }
 
 function cargar() {
   try {
-    const guardado = JSON.parse(localStorage.getItem(CLAVE) || '{}')
-    return { ...INICIAL, ...guardado }
+    return { ...INICIAL, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }
   } catch {
     return INICIAL
   }
 }
 
 const Ctx = createContext(null)
-
 const agregar = (lista, x) => (lista.includes(x) ? lista : [...lista, x])
 
 export function EcosProvider({ children }) {
   const [estado, setEstado] = useState(cargar)
+  const [uid, setUid] = useState(null)
+  const [nube, setNube] = useState({ historias: [], partes: [], estado: 'cargando' })
+  const estadoRef = useRef(estado)
+  estadoRef.current = estado
 
   useEffect(() => {
     try {
       localStorage.setItem(CLAVE, JSON.stringify(estado))
     } catch {
-      /* modo privado: seguimos en memoria */
+      /* modo privado */
     }
   }, [estado])
 
+  useEffect(() => escucharSesion(setUid), [])
+  useEffect(
+    () =>
+      escucharEcos(
+        ({ historias, partes }) => setNube({ historias, partes, estado: 'ok' }),
+        () => setNube((n) => ({ ...n, estado: 'error' })),
+      ),
+    [],
+  )
+
+  // Historias = ejemplos del código + historias de Firebase, con sus partes en orden
   const historias = useMemo(() => {
-    const base = [...HISTORIAS_SEMILLA, ...estado.nuevas].map((h) => ({ ...h, partes: [...h.partes] }))
-    for (const c of estado.continuaciones) {
-      const h = base.find((x) => x.id === c.historiaId)
-      if (h) h.partes.push(c.parte)
-    }
-    return base
-  }, [estado.nuevas, estado.continuaciones])
+    const deNube = (p) => ({ ...p, propia: !!uid && p.autor?.uid === uid })
+    const porHistoria = {}
+    for (const p of nube.partes) (porHistoria[p.historiaId] ??= []).push(deNube(p))
+    for (const k in porHistoria) porHistoria[k].sort((a, b) => a.n - b.n)
+
+    const semillas = HISTORIAS_SEMILLA.map((h) => ({
+      ...h,
+      partes: [...h.partes.map((p, i) => ({ ...p, historiaId: h.id, n: i + 1 })), ...(porHistoria[h.id] ?? []).filter((p) => p.n > h.partes.length)],
+    }))
+    const nuevas = nube.historias
+      .map((h) => ({ id: h.id, titulo: h.titulo, autor: h.autor, partes: porHistoria[h.id] ?? [] }))
+      .filter((h) => h.partes.length > 0)
+      .sort((a, b) => (b.partes[0]?.creada?.seconds ?? 9e9) - (a.partes[0]?.creada?.seconds ?? 9e9))
+    return [...nuevas, ...semillas]
+  }, [nube, uid])
 
   const lugares = useMemo(
     () => LUGARES.map((l) => (estado.coords[l.id] ? { ...l, coords: estado.coords[l.id] } : l)),
     [estado.coords],
   )
 
-  const registrar = useCallback((perfil) => setEstado((s) => ({ ...s, perfil })), [])
+  const registrar = useCallback(async (perfil) => {
+    await reservarSeudonimo(perfil.seudonimo)
+    setEstado((s) => ({ ...s, perfil }))
+  }, [])
 
   const desbloquear = useCallback(
     (lugar) =>
-      setEstado((s) => ({
-        ...s,
-        desbloqueados: agregar(s.desbloqueados, lugar),
-        ultimoQR: { lugar, t: Date.now() },
-      })),
+      setEstado((s) => ({ ...s, desbloqueados: agregar(s.desbloqueados, lugar), ultimoQR: { lugar, t: Date.now() } })),
     [],
   )
 
@@ -70,61 +93,62 @@ export function EcosProvider({ children }) {
     [],
   )
 
-  const publicarHistoria = useCallback(({ lugar, titulo, texto, tipo }) => {
-    const id = `u${Date.now().toString(36)}`
-    setEstado((s) => {
-      const parte = {
-        id: `${id}-p1`,
-        fecha: new Date().toISOString(),
-        autor: { ...s.perfil },
-        lugar,
-        tipo,
-        texto,
-        propia: true,
-      }
-      return {
-        ...s,
-        nuevas: [...s.nuevas, { id, titulo, propia: true, partes: [parte] }],
-        leidas: agregar(s.leidas, parte.id),
-        desbloqueados: agregar(s.desbloqueados, lugar),
-      }
-    })
-    return id
+  const publicarHistoria = useCallback(async ({ lugar, titulo, texto, tipo }) => {
+    const { perfil } = estadoRef.current
+    const r = await crearHistoria({ titulo, texto, tipo, lugar, autor: { seudonimo: perfil.seudonimo, etapa: perfil.etapa } })
+    setEstado((s) => ({ ...s, leidas: agregar(s.leidas, r.parteId) }))
+    return r.historiaId
   }, [])
 
-  const continuarHistoria = useCallback((historiaId, { lugar, texto, tipo }) => {
-    const parteId = `c${Date.now().toString(36)}`
-    setEstado((s) => {
-      const parte = {
-        id: parteId,
-        fecha: new Date().toISOString(),
-        autor: { ...s.perfil },
-        lugar,
-        tipo,
-        texto,
-        propia: true,
-      }
-      return {
-        ...s,
-        continuaciones: [...s.continuaciones, { historiaId, parte }],
-        leidas: agregar(s.leidas, parteId),
-        desbloqueados: agregar(s.desbloqueados, lugar),
-      }
+  const continuarHistoria = useCallback(async (historia, { lugar, texto, tipo, titulo }) => {
+    const { perfil } = estadoRef.current
+    const parteId = await crearContinuacion({
+      historiaId: historia.id,
+      n: historia.partes.length + 1,
+      titulo,
+      texto,
+      tipo,
+      lugar,
+      autor: { seudonimo: perfil.seudonimo, etapa: perfil.etapa },
     })
+    setEstado((s) => ({ ...s, leidas: agregar(s.leidas, parteId) }))
     return parteId
   }, [])
 
-  const fijarCoords = useCallback(
-    (lugar, coords) => setEstado((s) => ({ ...s, coords: { ...s.coords, [lugar]: coords } })),
+  const guardarBorrador = useCallback(
+    (clave, datos) =>
+      setEstado((s) => {
+        const b = { ...s.borradores }
+        if (datos) b[clave] = datos
+        else delete b[clave]
+        return { ...s, borradores: b }
+      }),
     [],
   )
+
+  const fijarCoords = useCallback((lugar, coords) => setEstado((s) => ({ ...s, coords: { ...s.coords, [lugar]: coords } })), [])
   const limpiarCoords = useCallback(() => setEstado((s) => ({ ...s, coords: {} })), [])
 
-  /** Borra todo menos los ajustes de coordenadas (sirven para todas las pruebas). */
-  const reiniciar = useCallback(() => setEstado((s) => ({ ...INICIAL, coords: s.coords })), [])
+  const simular = useCallback((activo) => setEstado((s) => ({ ...s, sim: { ...s.sim, activo } })), [])
+  const moverSimulacion = useCallback((pos) => setEstado((s) => ({ ...s, sim: { activo: true, pos } })), [])
+  const marcarAyuda = useCallback(() => setEstado((s) => ({ ...s, ayudaVista: true })), [])
+
+  /** Modo de prueba: deja el celular limpio para el siguiente participante. */
+  const reiniciar = useCallback(async ({ borrarEcos = true } = {}) => {
+    const { perfil, coords, sim } = estadoRef.current
+    try {
+      await borrarSesion({ seudonimo: perfil?.seudonimo, borrarEcos })
+    } catch (e) {
+      console.error('No se pudo borrar todo en la nube', e)
+    } finally {
+      setEstado({ ...INICIAL, coords, sim })
+    }
+  }, [])
 
   const valor = {
     ...estado,
+    uid,
+    estadoNube: nube.estado,
     historias,
     lugares,
     registrar,
@@ -132,8 +156,12 @@ export function EcosProvider({ children }) {
     marcarLeida,
     publicarHistoria,
     continuarHistoria,
+    guardarBorrador,
     fijarCoords,
     limpiarCoords,
+    simular,
+    moverSimulacion,
+    marcarAyuda,
     reiniciar,
   }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>

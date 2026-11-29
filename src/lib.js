@@ -46,16 +46,27 @@ export function partesEnLugar(historias, lugarId) {
 export const QR_VIGENCIA_MS = 15 * 60 * 1000
 export const qrReciente = (ultimoQR) => (ultimoQR && Date.now() - ultimoQR.t < QR_VIGENCIA_MS ? ultimoQR.lugar : null)
 
-/** Saca el id del lugar de lo que leyó la cámara (URL del QR o código corto) */
+/**
+ * Saca el id del lugar de lo que leyó la cámara o escribió el usuario.
+ * - Enlace del QR: "...#/lugar/f2?c=F27HGA" (el código debe coincidir)
+ * - Código del letrero: "F2-7HGA"
+ */
 export function resolverLectura(texto, lugares) {
   if (!texto) return null
-  const m = texto.match(/#\/lugar\/([a-z0-9]+)/i)
+  const limpiar = (x) => x.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const m = texto.match(/#\/lugar\/([a-z0-9]+)\?(?:.*&)?c=([A-Za-z0-9-]+)/i)
   if (m) {
     const l = lugares.find((x) => x.id === m[1].toLowerCase())
-    if (l) return l.id
+    return l && l.codigo === limpiar(m[2]) ? l.id : null
   }
-  const codigo = texto.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const codigo = limpiar(texto)
   return lugares.find((l) => l.codigo === codigo)?.id ?? null
 }
+
+/** ¿El usuario ya leyó todas las partes? (las propias cuentan como leídas) */
+export const historiaLeida = (h, leidas) => h.partes.every((p) => p.propia || leidas.includes(p.id))
+export const partesPorLeer = (h, leidas) => h.partes.filter((p) => !p.propia && !leidas.includes(p.id)).length
+/** ¿La historia ya pasa por este lugar? */
+export const pasaPor = (h, lugarId) => h.partes.some((p) => p.lugar === lugarId)
 
 export const SEUDONIMO_RE = /^[\p{L}\p{N}_]{3,20}$/u

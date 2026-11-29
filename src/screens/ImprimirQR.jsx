@@ -16,7 +16,7 @@ export default function ImprimirQR() {
   useEffect(() => {
     Promise.all(
       lugares.map((l) =>
-        QRCode.toDataURL(`${base}#/lugar/${l.id}`, { margin: 1, width: 480, color: { dark: '#17151F', light: '#FFFFFF' } }).then(
+        QRCode.toDataURL(`${base}#/lugar/${l.id}?c=${l.codigo}`, { margin: 1, width: 480, color: { dark: '#17151F', light: '#FFFFFF' } }).then(
           (url) => [l.id, url],
         ),
       ),
@@ -32,7 +32,7 @@ export default function ImprimirQR() {
         <div className="space-y-3 px-5">
           <p className="text-[14px] text-texto2">
             Imprime esta hoja y pega cada letrero en su lugar. El QR abre la app en ese lugar; el código corto sirve si la
-            cámara falla.
+            cámara falla. <b>No compartas esta hoja</b>: quien vea los códigos podría desbloquear los ecos sin ir al lugar.
           </p>
           {local && (
             <p className="rounded-xl bg-error-suave p-3 text-[13px] text-error">

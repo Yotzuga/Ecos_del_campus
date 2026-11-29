@@ -18,7 +18,7 @@ export default function Codigo() {
   const desbloquear = (e) => {
     e.preventDefault()
     const id = resolverLectura(valor, lugares)
-    if (id) nav(`/lugar/${id}${search}`, { replace: true })
+    if (id) nav(`/lugar/${id}${search}`, { replace: true, state: { verificado: true } })
     else setError(true)
   }
 

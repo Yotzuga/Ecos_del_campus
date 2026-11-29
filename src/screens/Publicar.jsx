@@ -17,13 +17,13 @@ export default function Publicar() {
       sub: 'Escribe el primer fragmento de una historia en este lugar.',
       Icono: PenLine,
       claro: true,
-      ir: () => nav(aqui ? `/iniciar/${aqui}` : '/escanear?para=iniciar'),
+      ir: () => nav(aqui ? `/iniciar/${aqui}` : '/anclar?para=iniciar'),
     },
     {
       titulo: 'Continuar una historia',
       sub: 'Agrega la siguiente parte a la historia de otro estudiante.',
       Icono: Link2,
-      ir: () => nav(aqui ? `/elegir/${aqui}` : '/escanear?para=continuar'),
+      ir: () => nav(aqui ? `/elegir?lugar=${aqui}` : '/elegir'),
     },
   ]
 
@@ -62,7 +62,7 @@ export default function Publicar() {
             Escaneaste el QR de <b>{nombreLugar(lugarAqui)}</b>. Tu eco quedará anclado ahí.
           </span>
         ) : (
-          <span>Tu eco quedará anclado en el lugar donde escanees el QR. Te lo pediremos al elegir una opción.</span>
+          <span>Tu eco quedará anclado en un punto del campus. Lo eliges en el mapa y demuestras que estás ahí (QR, código o GPS).</span>
         )}
       </p>
       <BottomNav />

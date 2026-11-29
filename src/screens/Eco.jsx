@@ -1,26 +1,20 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CircleCheck, Lock, LockOpen, Map as MapIcon, Navigation, PenLine, Route, ScanLine } from 'lucide-react'
 import { useEcos } from '../store'
 import { Autor, BottomNav, Boton, Cadena, TipoTag, TopBar } from '../components/ui'
-import { colorAutor, qrReciente } from '../lib'
+import { colorAutor, partesPorLeer } from '../lib'
+import { useIrAPublicar } from '../navegacion'
+import ContinuarBloqueado from '../components/ContinuarBloqueado'
 import { nombreLugar } from '../data/lugares'
-
-export function useIrAContinuar() {
-  const { ultimoQR } = useEcos()
-  const nav = useNavigate()
-  return (historiaId) => {
-    const aqui = qrReciente(ultimoQR)
-    nav(aqui ? `/continuar/${historiaId}/${aqui}` : `/escanear?para=continuar&h=${historiaId}`)
-  }
-}
 
 export default function Eco() {
   const { h, i } = useParams()
   const idx = Number(i)
   const { historias, lugares, desbloqueados, leidas, marcarLeida, perfil } = useEcos()
   const nav = useNavigate()
-  const irAContinuar = useIrAContinuar()
+  const ir = useIrAPublicar()
+  const [bloqueo, setBloqueo] = useState(false)
 
   const historia = historias.find((x) => x.id === h)
   const parte = historia?.partes[idx]
@@ -44,8 +38,12 @@ export default function Eco() {
   const n = historia.partes.length
   const esUltima = idx === n - 1
   const bloqueada = (p) => !desbloqueados.includes(p.lugar) && !leidas.includes(p.id) && !p.propia
-  const todasLeidas = historia.partes.every((p) => leidas.includes(p.id) || (p === parte && abierta))
+  const todasLeidas = historia.partes.every((p) => p.propia || leidas.includes(p.id) || (p === parte && abierta))
   const { color } = colorAutor(parte.autor.seudonimo)
+
+  const continuar = () => {
+    if (!ir.continuar(historia)) setBloqueo(true)
+  }
 
   const seguir = () => {
     const sig = historia.partes[idx + 1]
@@ -119,13 +117,13 @@ export default function Eco() {
               <Boton icono={Route} onClick={seguir}>
                 Seguir al siguiente lugar
               </Boton>
-              <Boton variante="secundario" icono={PenLine} onClick={() => irAContinuar(historia.id)}>
+              <Boton variante="secundario" icono={PenLine} onClick={continuar}>
                 Continuar esta historia
               </Boton>
             </>
           ) : (
             <>
-              <Boton icono={PenLine} onClick={() => irAContinuar(historia.id)}>
+              <Boton icono={PenLine} onClick={continuar}>
                 Continuar esta historia
               </Boton>
               <Boton variante="secundario" icono={MapIcon} onClick={() => nav('/mapa')}>
@@ -135,6 +133,19 @@ export default function Eco() {
           )}
         </div>
       )}
+      <ContinuarBloqueado
+        abierto={bloqueo}
+        faltan={partesPorLeer(historia, leidas)}
+        onCerrar={() => setBloqueo(false)}
+        onSeguir={
+          esUltima
+            ? null
+            : () => {
+                setBloqueo(false)
+                seguir()
+              }
+        }
+      />
       <BottomNav />
     </main>
   )

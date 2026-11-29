@@ -3,13 +3,13 @@ import { CircleCheck, Map as MapIcon, PenLine } from 'lucide-react'
 import { useEcos } from '../store'
 import { Avatar, BottomNav, Boton, Cadena, TopBar } from '../components/ui'
 import { nombreLugar } from '../data/lugares'
-import { useIrAContinuar } from './Eco'
+import { useIrAPublicar } from '../navegacion'
 
 export default function Fin() {
   const { h } = useParams()
   const { historias, lugares } = useEcos()
   const nav = useNavigate()
-  const irAContinuar = useIrAContinuar()
+  const ir = useIrAPublicar()
   const historia = historias.find((x) => x.id === h)
   if (!historia) return null
   const ultima = historia.partes.at(-1)
@@ -40,7 +40,7 @@ export default function Fin() {
         </div>
       </div>
       <div className="fixed inset-x-0 bottom-[84px] z-[800] mx-auto max-w-[430px] space-y-2 bg-papel px-4 pt-3 pb-2">
-        <Boton icono={PenLine} onClick={() => irAContinuar(historia.id)}>
+        <Boton icono={PenLine} onClick={() => ir.continuar(historia)}>
           Continuar esta historia
         </Boton>
         <Boton variante="secundario" icono={MapIcon} onClick={() => nav('/mapa')}>

@@ -9,11 +9,21 @@ const CREDITO = '© <a href="https://www.openstreetmap.org/copyright">OpenStreet
 const SVG = {
   eco: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>',
   leido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  mas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>',
   bandera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1"/></svg>',
 }
 
-function iconoLugar(l, estado, { seleccionado, etiqueta }) {
-  const icono = estado === 'siguiente' ? SVG.bandera : estado === 'leido' ? SVG.leido : SVG.eco
+function iconoLugar(l, estado, { seleccionado, etiqueta, numero }) {
+  const icono =
+    numero != null
+      ? `<b>${numero}</b>`
+      : estado === 'siguiente'
+        ? SVG.bandera
+        : estado === 'leido'
+          ? SVG.leido
+          : estado === 'vacio'
+            ? SVG.mas
+            : SVG.eco
   const halo = estado === 'nuevo' || estado === 'siguiente' ? '<span class="pin-halo"></span>' : ''
   return L.divIcon({
     className: '',
@@ -22,7 +32,8 @@ function iconoLugar(l, estado, { seleccionado, etiqueta }) {
   })
 }
 
-const iconoTu = L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="pin-tu"><span>Tú</span></div>' })
+const iconoTu = (sim) =>
+  L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin-tu${sim ? ' pin-tu--sim' : ''}"><span>Tú</span></div>` })
 
 /**
  * props:
@@ -38,7 +49,10 @@ export default function CampusMap({
   seleccionado,
   onSelect,
   etiquetaDe,
+  numeroDe,
   pos,
+  posSimulada = false,
+  onMapClick,
   linea,
   arrastrable = false,
   onArrastrar,
@@ -70,11 +84,21 @@ export default function CampusMap({
     capaTu.current = L.layerGroup().addTo(map)
     capaLinea.current = L.layerGroup().addTo(map)
     mapRef.current = map
+    // Las etiquetas solo se ven de cerca (con 16 puntos se tapan entre sí)
+    const etiquetas = () => divRef.current?.classList.toggle('zoom-lejos', map.getZoom() < 17.75)
+    map.on('zoomend', etiquetas)
+    etiquetas()
     const ro = new ResizeObserver(() => map.invalidateSize())
     ro.observe(divRef.current)
     return () => {
       ro.disconnect()
-      map.remove()
+      try {
+        map.stop()
+        map.off()
+        map.remove()
+      } catch {
+        /* el mapa se cerró a mitad de una animación */
+      }
       mapRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,7 +112,7 @@ export default function CampusMap({
     for (const l of lugares) {
       const estado = estadoDe(l)
       const m = L.marker(l.coords, {
-        icon: iconoLugar(l, estado, { seleccionado: seleccionado === l.id, etiqueta: etiquetaDe?.(l) }),
+        icon: iconoLugar(l, estado, { seleccionado: seleccionado === l.id, etiqueta: etiquetaDe?.(l), numero: numeroDe?.(l) }),
         draggable: arrastrable,
         keyboard: true,
         title: nombreLugar(l).replace(/ /g, ' '),
@@ -102,32 +126,43 @@ export default function CampusMap({
         })
       m.addTo(capa)
     }
-  }, [lugares, estadoDe, seleccionado, onSelect, etiquetaDe, arrastrable, onArrastrar])
+  }, [lugares, estadoDe, seleccionado, onSelect, etiquetaDe, numeroDe, arrastrable, onArrastrar])
+
+  // Toques en el mapa (para mover la ubicación simulada)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !onMapClick) return
+    const h = (e) => onMapClick([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)])
+    map.on('click', h)
+    return () => {
+      map.off('click', h)
+    }
+  }, [onMapClick])
 
   // "Tú"
   useEffect(() => {
     const capa = capaTu.current
     if (!capa) return
     capa.clearLayers()
-    if (pos) L.marker(pos, { icon: iconoTu, interactive: false, zIndexOffset: 2000 }).addTo(capa)
-  }, [pos])
+    if (pos) L.marker(pos, { icon: iconoTu(posSimulada), interactive: false, zIndexOffset: 2000 }).addTo(capa)
+  }, [pos, posSimulada])
 
   // Línea punteada (siguiente lugar o "cómo llegar")
   useEffect(() => {
     const capa = capaLinea.current
     if (!capa) return
     capa.clearLayers()
-    if (linea?.[0] && linea?.[1])
-      L.polyline(linea, { color: '#9A5B12', weight: 4, dashArray: '2 10', lineCap: 'round' }).addTo(capa)
-  }, [linea])
+    const puntos = (linea ?? []).filter(Boolean)
+    if (puntos.length >= 2) L.polyline(puntos, { color: '#9A5B12', weight: 4, dashArray: '2 10', lineCap: 'round' }).addTo(capa)
+  }, [JSON.stringify(linea ?? null)])
 
   // Encuadrar puntos
   const claveEncuadre = encuadre ? JSON.stringify(encuadre) : ''
   useEffect(() => {
     const map = mapRef.current
     if (!map || !encuadre?.length) return
-    if (encuadre.length === 1) map.setView(encuadre[0], Math.max(map.getZoom(), 18))
-    else map.fitBounds(L.latLngBounds(encuadre), { paddingTopLeft: [90, 90], paddingBottomRight: [90, 360], maxZoom: 19 })
+    if (encuadre.length === 1) map.setView(encuadre[0], Math.max(map.getZoom(), 18), { animate: false })
+    else map.fitBounds(L.latLngBounds(encuadre), { paddingTopLeft: [90, 90], paddingBottomRight: [90, 360], maxZoom: 19, animate: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveEncuadre])
 

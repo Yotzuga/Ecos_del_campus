@@ -1,6 +1,9 @@
 # Ecos del Campus · prototipo (Grupo 6 · HCI · Universidad de Lima)
 
-App web móvil (React + Vite + Tailwind + Leaflet/OpenStreetMap). No tiene servidor: todo se guarda en el celular (localStorage).
+App web móvil (React + Vite + Tailwind + Leaflet/OpenStreetMap + Firebase).
+
+- **Firebase (compartido):** historias y partes que escriben los usuarios, y seudónimos únicos. Sesión anónima automática (sin correo ni contraseña).
+- **En el celular:** progreso de lectura, lugares desbloqueados y borradores.
 
 ## Correr en tu compu
 
@@ -9,40 +12,55 @@ npm install
 npm run dev
 ```
 
-Abre la dirección que muestra la terminal. Para probar en el celular, usa la versión publicada: la cámara y el GPS solo funcionan con HTTPS.
+## Publicar
 
-## Publicar en GitHub Pages
+Cada `git push` a `main` publica la app en GitHub Pages (`.github/workflows/deploy.yml`).
+App: https://yotzuga.github.io/Ecos_del_campus/
 
-1. Crea un repositorio en GitHub (por ejemplo `ecos-del-campus`) y sube esta carpeta a la rama `main`.
-2. En el repo: **Settings → Pages → Source: GitHub Actions**.
-3. Cada `git push` publica solo la app (workflow `.github/workflows/deploy.yml`).
-4. La app queda en `https://TU-USUARIO.github.io/ecos-del-campus/`.
+## Reglas de Firestore
 
-## Rutas útiles
+Están en `firestore.rules`. Si las cambias, pégalas en Firebase → Firestore → Reglas → Publicar.
 
-| Ruta | Para qué |
+## Cómo se desbloquea un lugar
+
+| Forma | Prueba que estás ahí porque… |
 |---|---|
-| `#/` | Inicio. **5 toques en el logo** = modo de prueba (reiniciar, imprimir QR, calibrar) |
-| `#/lugar/f2` | Lo que abre cada QR (f2, o2, e3, h, jardin, pileta, l1) |
-| `#/qr` | Hoja para imprimir los letreros (QR + código corto) |
-| `#/calibrar` | Ajustar la posición de los pines en el campus |
+| Escanear el QR | El letrero solo existe en ese lugar (el enlace lleva el código) |
+| Escribir el código | Solo está impreso en el letrero, nunca dentro de la app |
+| GPS a menos de 40 m | Aparece «Estás aquí · Desbloquear» |
 
-## Códigos cortos (plan B si falla la cámara)
+## Modo de prueba (5 toques en el logo del Inicio)
 
-| Lugar | Código |
-|---|---|
-| Cafetería · Pab. F2 | F2-CAFE |
-| Cafetería · Pab. O2 | O2-CAFE |
-| Biblioteca · Pab. E3 | E3-BIBL |
-| Auditorio · Pab. H | PH-AUDI |
-| Jardín central | JC-JARD |
-| Pileta | ZE-PILE |
-| Centro Cultural · Pab. L1 | L1-CULT |
+- **Reiniciar:** borra el seudónimo, el progreso y (opcional) los ecos publicados por ese seudónimo. Úsalo entre participantes.
+- **Simular ubicación:** toca el mapa para moverte sin GPS (para probar desde casa).
+- **Imprimir QR** (`#/qr`) y **Calibrar mapa** (`#/calibrar`).
+
+## Puntos de eco y códigos (NO compartir: son para los letreros)
+
+| Lugar | id | Código |
+|---|---|---|
+| Cafetería · Pab. F2 | `f2` | F2-7HGA |
+| Cafetería · Pab. O2 | `o2` | O2-32ZD |
+| Biblioteca · Pab. E3 | `e3` | E3-QYG9 |
+| Auditorio · Pab. H | `h` | PH-N8TZ |
+| Jardín central | `jardin` | JC-CHQ4 |
+| Pileta | `pileta` | PI-44XL |
+| Centro Cultural · Pab. L1 | `l1` | L1-FXQN |
+| Pabellón A2 | `a2` | A2-5BKM |
+| Pabellón B | `b` | PB-22SV |
+| Pabellón G | `g` | PG-QQT8 |
+| Pabellón I2 | `i2` | I2-ZPDN |
+| Pabellón E1 | `e1` | E1-QFEF |
+| Pabellón M | `m` | PM-GZHA |
+| Pabellón J | `j` | PJ-3AU3 |
+| Capilla | `capilla` | CA-ZWLC |
+| Parque Cruz del Sur | `parque` | PC-QGPP |
 
 ## Dónde cambiar cosas
 
-- Lugares, coordenadas y códigos: `src/data/lugares.js`
+- Puntos, coordenadas y códigos: `src/data/lugares.js`
 - Ecos de ejemplo e ideas para empezar: `src/data/historias.js`
-- Colores y tipografía (guía de estilos): `src/index.css`
+- Conexión a Firebase: `src/firebase.js`
+- Colores y tipografía: `src/index.css`
 
 Mapa: © colaboradores de OpenStreetMap.

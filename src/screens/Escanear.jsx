@@ -9,6 +9,7 @@ import { resolverLectura } from '../lib'
 export const AVISO_PARA = {
   iniciar: 'Escanea el QR del lugar donde empezará tu historia',
   continuar: 'Escanea el QR del lugar donde seguirá la historia',
+  leer: 'Escanea el QR del letrero para desbloquear sus ecos',
 }
 
 export default function Escanear() {
@@ -40,7 +41,7 @@ export default function Escanear() {
         if (id) {
           scanner.stop()
           if (navigator.vibrate) navigator.vibrate(60)
-          nav(`/lugar/${id}${search}`, { replace: true })
+          nav(`/lugar/${id}${search}`, { replace: true, state: { verificado: true } })
         } else {
           setErrorLectura(true)
           clearTimeout(timer)

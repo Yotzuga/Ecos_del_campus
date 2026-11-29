@@ -1,0 +1,49 @@
+rules_version = '2';
+// Reglas de Firestore para Ecos del Campus.
+// Cópialas en Firebase → Firestore → Reglas → Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function conSesion() { return request.auth != null; }
+    function esMio(d) { return d.autor.uid == request.auth.uid; }
+    function autorValido(a) {
+      return a.keys().hasOnly(['seudonimo', 'etapa', 'uid'])
+        && a.seudonimo is string && a.seudonimo.size() >= 3 && a.seudonimo.size() <= 20
+        && a.etapa in ['cachimbo', 'veterano'];
+    }
+
+    // Seudónimos únicos: cada documento es el seudónimo en minúsculas
+    match /seudonimos/{nombre} {
+      allow read: if true;
+      allow create: if conSesion()
+        && request.resource.data.uid == request.auth.uid
+        && nombre.size() >= 3 && nombre.size() <= 20;
+      allow delete: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+
+    // Historias nuevas (las de ejemplo viven en el código de la app)
+    match /historias/{historiaId} {
+      allow read: if true;
+      allow create: if conSesion()
+        && esMio(request.resource.data)
+        && autorValido(request.resource.data.autor)
+        && request.resource.data.titulo is string
+        && request.resource.data.titulo.size() >= 3 && request.resource.data.titulo.size() <= 60;
+      allow delete: if conSesion() && esMio(resource.data);
+    }
+
+    // Partes: el id es "<historiaId>_<n>". Crear solo si no existe (nadie puede pisar la parte de otro).
+    match /partes/{parteId} {
+      allow read: if true;
+      allow create: if conSesion()
+        && esMio(request.resource.data)
+        && autorValido(request.resource.data.autor)
+        && parteId == request.resource.data.historiaId + '_' + string(request.resource.data.n)
+        && request.resource.data.n is int && request.resource.data.n >= 1
+        && request.resource.data.lugar is string
+        && request.resource.data.tipo in ['vivencia', 'relato']
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() >= 20 && request.resource.data.texto.size() <= 800;
+      allow delete: if conSesion() && esMio(resource.data);
+    }
+  }
+}

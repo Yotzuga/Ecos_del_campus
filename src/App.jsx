@@ -12,6 +12,7 @@ import Fin from './screens/Fin'
 import Publicar from './screens/Publicar'
 import FormEco from './screens/FormEco'
 import Elegir from './screens/Elegir'
+import Anclar from './screens/Anclar'
 import Publicado from './screens/Publicado'
 import ImprimirQR from './screens/ImprimirQR'
 import Calibrar from './screens/Calibrar'
@@ -45,7 +46,8 @@ export default function App() {
         <Route path="/publicar" element={p(<Publicar />)} />
         <Route path="/iniciar/:lugar" element={p(<FormEco modo="iniciar" />)} />
         <Route path="/continuar/:h/:lugar" element={p(<FormEco modo="continuar" />)} />
-        <Route path="/elegir/:lugar" element={p(<Elegir />)} />
+        <Route path="/elegir" element={p(<Elegir />)} />
+        <Route path="/anclar" element={p(<Anclar />)} />
         <Route path="/publicado/:h" element={p(<Publicado modo="iniciar" />)} />
         <Route path="/continuado/:h" element={p(<Publicado modo="continuar" />)} />
         <Route path="/qr" element={<ImprimirQR />} />
