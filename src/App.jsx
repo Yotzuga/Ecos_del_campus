@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useEcos } from './store'
+import { resolverLectura } from './lib'
 import Inicio from './screens/Inicio'
 import Registro from './screens/Registro'
 import Mapa from './screens/Mapa'
@@ -28,6 +29,15 @@ function ConPerfil({ children }) {
   return children
 }
 
+/** Enlace corto del QR impreso: #/q/<código> → desbloquea ese punto */
+function QrCorto() {
+  const { codigo } = useParams()
+  const { lugares } = useEcos()
+  const id = resolverLectura(codigo, lugares)
+  if (!id) return <Navigate to="/mapa" replace />
+  return <Navigate to={`/lugar/${id}?c=${codigo}`} replace />
+}
+
 function Cargando() {
   return (
     <main className="grid min-h-dvh place-items-center text-[15px] text-texto2" aria-live="polite">
@@ -52,6 +62,7 @@ export default function App() {
         <Route path="/escanear" element={p(<Escanear />)} />
         <Route path="/codigo" element={p(<Codigo />)} />
         <Route path="/lugar/:id" element={p(<Lugar />)} />
+        <Route path="/q/:codigo" element={<QrCorto />} />
         <Route path="/eco/:h/:i" element={p(<Eco />)} />
         <Route path="/fin/:h" element={p(<Fin />)} />
         <Route path="/publicar" element={p(<Publicar />)} />

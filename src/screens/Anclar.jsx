@@ -32,10 +32,11 @@ export default function Anclar() {
   )
   const numeroDe = useCallback(
     (l) => {
-      const i = historia ? historia.partes.findIndex((p) => p.lugar === l.id) : -1
+      if (l.id === sel) return null
+      const i = historia ? historia.partes.findLastIndex((p) => p.lugar === l.id) : -1
       return i >= 0 ? i + 1 : null
     },
-    [historia],
+    [historia, sel],
   )
   const etiquetaDe = useCallback(
     (l) => {
@@ -46,10 +47,6 @@ export default function Anclar() {
   )
   const tocar = useCallback(
     (id) => {
-      if (historia && historia.partes.some((p) => p.lugar === id)) {
-        setAviso('Ese punto ya es parte de la historia. Elige otro.')
-        return
-      }
       setAviso(null)
       setSel(id)
     },
@@ -59,7 +56,7 @@ export default function Anclar() {
   if (para === 'continuar' && !historia) return null
 
   const lugarSel = lugares.find((l) => l.id === sel)
-  const ruta = historia ? historia.partes.map((p) => lugares.find((l) => l.id === p.lugar)?.coords) : []
+  const ruta = historia ? historia.partes.map((p) => lugares.find((l) => l.id === p.lugar)?.coords).filter(Boolean) : []
   const linea = lugarSel ? [...ruta, lugarSel.coords] : ruta
   const encuadre = lugarSel ? [...ruta, lugarSel.coords] : ruta.length ? ruta : null
   const dist = lugarSel && pos && !fuera ? distancia(pos, lugarSel.coords) : null
@@ -81,6 +78,7 @@ export default function Anclar() {
           onMapClick={sim.activo ? moverSimulacion : undefined}
           linea={linea.length >= 2 ? linea : null}
           encuadre={encuadre}
+          margenAbajo={60}
         />
         {sim.activo && (
           <div className="absolute inset-x-0 top-2 z-[800] flex justify-center">
@@ -100,7 +98,7 @@ export default function Anclar() {
             </span>
             <p className="text-[15px]">
               {para === 'continuar'
-                ? `Toca el punto donde sigue «${historia.titulo}». Las partes anteriores están numeradas.`
+                ? `Toca el punto donde sigue «${historia.titulo}». Las partes anteriores están numeradas; puedes seguir en el mismo punto o en otro.`
                 : 'Toca el punto del campus donde ocurre tu historia.'}
             </p>
           </div>

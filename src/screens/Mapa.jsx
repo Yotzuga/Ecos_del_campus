@@ -308,8 +308,14 @@ export default function Mapa() {
                           <span className="mt-1 block truncate text-[16px] font-semibold">{x.parte.titulo ?? x.historia.titulo}</span>
                           <span className="block text-[13px] text-texto2">{x.parte.autor.seudonimo}</span>
                         </span>
-                        {libre ? (
-                          <BookOpen size={20} className="shrink-0 text-exito" aria-label="Leer" />
+                        {x.parte.propia || leidas.includes(x.parte.id) ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-exito">
+                            <CircleCheck size={16} /> {x.parte.propia ? 'Tuyo' : 'Leído'}
+                          </span>
+                        ) : libre ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ambar px-2.5 py-1 text-[12px] font-bold text-tinta">
+                            <BookOpen size={14} /> Leer
+                          </span>
                         ) : (
                           <Lock size={18} className="shrink-0 text-texto2" aria-label="Bloqueado" />
                         )}

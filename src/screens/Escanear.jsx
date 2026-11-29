@@ -48,7 +48,23 @@ export default function Escanear() {
           timer = setTimeout(() => vivo && setErrorLectura(false), 4000)
         }
       },
-      { returnDetailedScanResult: true, preferredCamera: 'environment', maxScansPerSecond: 6 },
+      {
+        returnDetailedScanResult: true,
+        preferredCamera: 'environment',
+        maxScansPerSecond: 12,
+        // Lee casi todo el encuadre (no solo el centro) y con más resolución: falla menos
+        calculateScanRegion: (v) => {
+          const lado = Math.round(Math.min(v.videoWidth, v.videoHeight) * 0.9)
+          return {
+            x: Math.round((v.videoWidth - lado) / 2),
+            y: Math.round((v.videoHeight - lado) / 2),
+            width: lado,
+            height: lado,
+            downScaledWidth: 640,
+            downScaledHeight: 640,
+          }
+        },
+      },
     )
     scannerRef.current = scanner
     scanner

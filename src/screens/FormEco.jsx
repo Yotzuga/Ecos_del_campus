@@ -4,7 +4,7 @@ import { BookOpen, Check, CircleAlert, CircleCheck, Feather, Footprints, Map as 
 import { useEcos } from '../store'
 import { Boton, Cadena, LugarAnclado, Modal, TopBar } from '../components/ui'
 import { IDEAS_CONTINUAR, IDEAS_INICIO } from '../data/historias'
-import { distancia, historiaLeida, pasaPor, qrReciente } from '../lib'
+import { distancia, historiaLeida, qrReciente } from '../lib'
 import { useUbicacion } from '../usePosicion'
 
 const MAX = 800
@@ -32,7 +32,7 @@ export default function FormEco({ modo }) {
   const partesAlAbrir = useRef(historia?.partes.length)
   // Las reglas se revisan al abrir (si llega una parte nueva mientras escribe, no lo sacamos del formulario)
   const [reglaAlAbrir] = useState(() =>
-    historia ? { leida: historiaLeida(historia, leidas), pasa: pasaPor(historia, lugarId) } : null,
+    historia ? { leida: historiaLeida(historia, leidas) } : null,
   )
 
   // Si llega una parte nueva mientras escribe, se avisa antes de publicar
@@ -51,22 +51,13 @@ export default function FormEco({ modo }) {
 
   // Reglas para continuar
   if (modo === 'continuar' && !conflicto) {
-    const regla = reglaAlAbrir ?? { leida: historiaLeida(historia, leidas), pasa: pasaPor(historia, lugar.id) }
+    const regla = reglaAlAbrir ?? { leida: historiaLeida(historia, leidas) }
     if (!regla.leida)
       return (
         <Aviso
           titulo="Primero lee toda la historia"
           texto="Para continuarla tienes que haber leído todas sus partes. Sigue la ruta desde el mapa."
           principal={{ txt: 'Ver la historia', icono: BookOpen, ir: () => nav(`/eco/${historia.id}/0`) }}
-          secundario={{ txt: 'Volver', ir: () => nav(-1) }}
-        />
-      )
-    if (regla.pasa)
-      return (
-        <Aviso
-          titulo="La historia ya está en este lugar"
-          texto={`Tu parte debe estar en otro punto del campus. Ve a otro lugar y escanea su QR.`}
-          principal={{ txt: 'Elegir otro punto', icono: MapIcon, ir: cambiarLugar }}
           secundario={{ txt: 'Volver', ir: () => nav(-1) }}
         />
       )

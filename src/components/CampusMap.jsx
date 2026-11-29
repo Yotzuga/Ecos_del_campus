@@ -61,6 +61,7 @@ export default function CampusMap({
   orbita, // [{ id, coords, color, bloqueado, activo }] ecos alrededor del punto elegido
   onOrbitaClick,
   zona, // { coords, radio } círculo alrededor del letrero
+  margenAbajo = 480, // espacio que tapa la hoja inferior
   className = '',
   centrarEn,
 }) {
@@ -188,9 +189,10 @@ export default function CampusMap({
   const claveEncuadre = encuadre ? JSON.stringify(encuadre) : ''
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !encuadre?.length) return
-    if (encuadre.length === 1) map.setView(encuadre[0], Math.max(map.getZoom(), 18), { animate: false }) // un solo punto
-    else map.fitBounds(L.latLngBounds(encuadre), { paddingTopLeft: [90, 90], paddingBottomRight: [90, 480], maxZoom: 19, animate: false })
+    const pts = (encuadre ?? []).filter(Boolean)
+    if (!map || !pts.length) return
+    if (pts.length === 1) map.setView(pts[0], Math.max(map.getZoom(), 18), { animate: false }) // un solo punto
+    else map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [90, 90], paddingBottomRight: [90, margenAbajo], maxZoom: 19, animate: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveEncuadre])
 

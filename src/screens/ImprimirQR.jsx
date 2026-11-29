@@ -16,7 +16,7 @@ export default function ImprimirQR() {
   useEffect(() => {
     Promise.all(
       lugares.map((l) =>
-        QRCode.toDataURL(`${base}#/lugar/${l.id}?c=${l.codigo}`, { margin: 1, width: 480, color: { dark: '#17151F', light: '#FFFFFF' } }).then(
+        QRCode.toDataURL(`${base}#/q/${l.codigo}`, { margin: 1, width: 480, color: { dark: '#17151F', light: '#FFFFFF' } }).then(
           (url) => [l.id, url],
         ),
       ),

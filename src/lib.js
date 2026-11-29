@@ -54,6 +54,8 @@ export const qrReciente = (ultimoQR) => (ultimoQR && Date.now() - ultimoQR.t < Q
 export function resolverLectura(texto, lugares) {
   if (!texto) return null
   const limpiar = (x) => x.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const corto = texto.match(/#\/q\/([A-Za-z0-9-]+)/)
+  if (corto) return lugares.find((l) => l.codigo === limpiar(corto[1]))?.id ?? null
   const m = texto.match(/#\/lugar\/([a-z0-9]+)\?(?:.*&)?c=([A-Za-z0-9-]+)/i)
   if (m) {
     const l = lugares.find((x) => x.id === m[1].toLowerCase())

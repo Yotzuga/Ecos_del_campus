@@ -2,7 +2,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Lock, MapPin, ScanLine } from 'lucide-react'
 import { useEcos } from '../store'
 import { Autor, TipoTag, TopBar } from '../components/ui'
-import { historiaLeida, partesPorLeer, pasaPor } from '../lib'
+import { historiaLeida, partesPorLeer } from '../lib'
 import { nombreLugar } from '../data/lugares'
 import { useIrAPublicar } from '../navegacion'
 
@@ -18,9 +18,7 @@ export default function Elegir() {
     const faltan = partesPorLeer(h, leidas)
     const motivo = !historiaLeida(h, leidas)
       ? `Léela completa para continuarla (te ${faltan === 1 ? 'falta 1 parte' : `faltan ${faltan} partes`})`
-      : lugar && pasaPor(h, lugar.id)
-        ? 'La historia ya pasa por este lugar'
-        : null
+      : null
     return { h, motivo, leidaAlgo: h.partes.some((p) => p.propia || leidas.includes(p.id)) }
   })
   // Primero las que se pueden continuar, luego las empezadas, luego el resto

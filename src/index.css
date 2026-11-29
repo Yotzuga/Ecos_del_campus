@@ -109,7 +109,7 @@ body {
   border-style: dashed;
   background: var(--color-ambar-oscuro);
 }
-.pin--sel .pin-punto {
+.pin--sel:not(.pin--siguiente) .pin-punto {
   outline: 3px solid var(--color-tinta);
   outline-offset: 2px;
 }
@@ -132,7 +132,8 @@ body {
   bottom: 22px;
 }
 .pin--siguiente .pin-etiqueta {
-  top: 28px;
+  top: 36px;
+  z-index: 2;
   background: var(--color-tinta);
   color: #fff;
 }

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useEcos } from './store'
-import { historiaLeida, pasaPor, qrReciente } from './lib'
+import { historiaLeida, qrReciente } from './lib'
 
 /**
  * Atajos de navegación para publicar.
@@ -21,7 +21,7 @@ export function useIrAPublicar() {
   /** Devuelve false si todavía no puede continuar (le faltan partes por leer). */
   const continuar = (historia) => {
     if (!historiaLeida(historia, leidas)) return false
-    if (aqui && !pasaPor(historia, aqui)) nav(`/continuar/${historia.id}/${aqui}`)
+    if (aqui) nav(`/continuar/${historia.id}/${aqui}`)
     else nav(`/anclar?para=continuar&h=${historia.id}`)
     return true
   }
