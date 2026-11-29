@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { CircleCheck, Compass, Dices, Sprout } from 'lucide-react'
 import { useEcos } from '../store'
 import { Boton, TopBar } from '../components/ui'
@@ -12,7 +12,7 @@ const sugerir = () =>
   `${ANIMALES[Math.floor(Math.random() * ANIMALES.length)]}_${COSAS[Math.floor(Math.random() * COSAS.length)]}`
 
 export default function Registro() {
-  const { registrar, perfil } = useEcos()
+  const { registrar, perfil, usuario, cargandoSesion } = useEcos()
   const nav = useNavigate()
   const [params] = useSearchParams()
   const [nombre, setNombre] = useState(perfil?.seudonimo ?? '')
@@ -51,6 +51,8 @@ export default function Registro() {
     }
   }
 
+  if (!cargandoSesion && !usuario) return <Navigate to="/" replace />
+
   return (
     <main className="flex min-h-dvh flex-col">
       <TopBar titulo="Registro rápido" onBack={() => nav('/')} />
@@ -84,7 +86,7 @@ export default function Registro() {
           {valido && !errorNube && <CircleCheck size={22} className="text-exito" aria-label="Seudónimo válido" />}
         </div>
         <p id="ayuda-seudonimo" className={`mt-2 text-[13px] ${error ? 'text-error' : 'text-texto2'}`}>
-          {error ?? 'Los demás solo verán tu seudónimo. No pedimos tu nombre ni tu carrera.'}
+          {error ?? 'Los demás solo verán tu seudónimo, nunca tu nombre ni tu correo de Google.'}
         </p>
         <button
           onClick={() => {

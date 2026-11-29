@@ -1,11 +1,12 @@
 // Conexión a Firebase. Esta configuración es PÚBLICA por diseño (va dentro de toda app web);
 // la seguridad la ponen las reglas de Firestore (archivo firestore.rules).
 import { initializeApp } from 'firebase/app'
-import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from 'firebase/auth'
+import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth'
 import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   initializeFirestore,
   onSnapshot,
@@ -38,19 +39,37 @@ try {
   db = initializeFirestore(app, {})
 }
 
-/** Sesión anónima automática (no pide correo ni contraseña). */
+/** Escucha la sesión de Google: cb(usuario | null) */
 export function escucharSesion(cb) {
-  return onAuthStateChanged(auth, (u) => {
-    if (u) cb(u.uid)
-    else signInAnonymously(auth).catch(() => cb(null))
-  })
+  return onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email } : null))
+}
+
+/** Iniciar sesión con Google (ventana emergente; si el navegador la bloquea, redirige). */
+export async function entrarConGoogle() {
+  const proveedor = new GoogleAuthProvider()
+  proveedor.setCustomParameters({ prompt: 'select_account' })
+  try {
+    await signInWithPopup(auth, proveedor)
+  } catch (e) {
+    if (e?.code === 'auth/popup-blocked' || e?.code === 'auth/operation-not-supported-in-this-environment')
+      return signInWithRedirect(auth, proveedor)
+    if (e?.code === 'auth/popup-closed-by-user' || e?.code === 'auth/cancelled-popup-request') return
+    throw e
+  }
+}
+
+export const cerrarSesion = () => signOut(auth)
+
+/** Perfil guardado en Firebase (seudónimo y etapa) o null si aún no lo creó */
+export async function leerPerfil(uid) {
+  const s = await getDoc(doc(db, 'usuarios', uid))
+  return s.exists() ? { seudonimo: s.data().seudonimo, etapa: s.data().etapa } : null
 }
 
 async function uidActual() {
   await auth.authStateReady()
-  if (auth.currentUser) return auth.currentUser.uid
-  const r = await signInAnonymously(auth)
-  return r.user.uid
+  if (!auth.currentUser) throw new ErrorEcos('sin-sesion', 'Inicia sesión con Google para continuar.')
+  return auth.currentUser.uid
 }
 
 export class ErrorEcos extends Error {
@@ -61,13 +80,14 @@ export class ErrorEcos extends Error {
 }
 
 /* ---------- Seudónimos únicos ---------- */
-export async function reservarSeudonimo(seudonimo) {
+export async function crearPerfil({ seudonimo, etapa }) {
   const uid = await uidActual()
   const ref = doc(db, 'seudonimos', seudonimo.toLowerCase())
   await runTransaction(db, async (tx) => {
     const s = await tx.get(ref)
     if (s.exists() && s.data().uid !== uid) throw new ErrorEcos('ocupado', 'Ese seudónimo ya está en uso. Prueba otro.')
     if (!s.exists()) tx.set(ref, { uid, seudonimo, creado: serverTimestamp() })
+    tx.set(doc(db, 'usuarios', uid), { seudonimo, etapa, creado: serverTimestamp() })
   })
   return uid
 }
@@ -140,13 +160,14 @@ export async function crearContinuacion({ historiaId, n, autor, lugar, tipo, tit
   return ref.id
 }
 
-/** Modo de prueba: borra el seudónimo y (opcional) los ecos de esta sesión, y cierra la sesión anónima. */
+/** Modo de prueba: borra el perfil, el seudónimo y (opcional) los ecos de esta cuenta, y cierra la sesión. */
 export async function borrarSesion({ seudonimo, borrarEcos }) {
   await auth.authStateReady() // al abrir la app, la sesión tarda un instante en recuperarse
   const uid = auth.currentUser?.uid
   if (uid) {
     const tareas = []
     if (seudonimo) tareas.push(deleteDoc(doc(db, 'seudonimos', seudonimo.toLowerCase())).catch(() => {}))
+    tareas.push(deleteDoc(doc(db, 'usuarios', uid)).catch(() => {}))
     if (borrarEcos)
       for (const col of ['partes', 'historias'])
         tareas.push(

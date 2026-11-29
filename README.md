@@ -2,7 +2,7 @@
 
 App web móvil (React + Vite + Tailwind + Leaflet/OpenStreetMap + Firebase).
 
-- **Firebase (compartido):** historias y partes que escriben los usuarios, y seudónimos únicos. Sesión anónima automática (sin correo ni contraseña).
+- **Firebase (compartido):** historias y partes que escriben los usuarios, y seudónimos únicos. Inicio de sesión con Google (los demás solo ven el seudónimo).
 - **En el celular:** progreso de lectura, lugares desbloqueados y borradores.
 
 ## Correr en tu compu

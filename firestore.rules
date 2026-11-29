@@ -3,12 +3,24 @@ rules_version = '2';
 // Cópialas en Firebase → Firestore → Reglas → Publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function conSesion() { return request.auth != null; }
+    // Solo cuentas de Google (no anónimas)
+    function conSesion() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
     function esMio(d) { return d.autor.uid == request.auth.uid; }
     function autorValido(a) {
       return a.keys().hasOnly(['seudonimo', 'etapa', 'uid'])
         && a.seudonimo is string && a.seudonimo.size() >= 3 && a.seudonimo.size() <= 20
         && a.etapa in ['cachimbo', 'veterano'];
+    }
+
+    // Perfil de cada cuenta (solo lo lee y escribe su dueño)
+    match /usuarios/{uid} {
+      allow read, delete: if conSesion() && request.auth.uid == uid;
+      allow create, update: if conSesion() && request.auth.uid == uid
+        && request.resource.data.seudonimo is string
+        && request.resource.data.seudonimo.size() >= 3 && request.resource.data.seudonimo.size() <= 20
+        && request.resource.data.etapa in ['cachimbo', 'veterano'];
     }
 
     // Seudónimos únicos: cada documento es el seudónimo en minúsculas

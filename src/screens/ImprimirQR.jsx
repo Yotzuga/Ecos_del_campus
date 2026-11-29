@@ -51,6 +51,7 @@ export default function ImprimirQR() {
             <p className="text-[11px] font-bold tracking-wider text-ambar-oscuro">ECOS DEL CAMPUS</p>
             <p className="mt-1 text-[16px] leading-tight font-bold">{nombreLugar(l)}</p>
             {imgs[l.id] && <img src={imgs[l.id]} alt={`QR de ${nombreLugar(l)}`} className="mx-auto mt-2 w-full max-w-[220px]" />}
+            <p className="mt-1 text-[11px] leading-tight text-texto2">Escanea este código con la app para leer los ecos que dejaron aquí.</p>
             <p className="mt-1 text-[11px] text-texto2">¿No funciona? Escribe el código:</p>
             <p className="font-mono text-[22px] font-bold tracking-widest">{codigoVisible(l)}</p>
           </div>

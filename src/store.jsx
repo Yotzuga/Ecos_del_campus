@@ -1,14 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { HISTORIAS_SEMILLA } from './data/historias'
 import { LUGARES } from './data/lugares'
-import { borrarSesion, crearContinuacion, crearHistoria, escucharEcos, escucharSesion, reservarSeudonimo } from './firebase'
+import {
+  borrarSesion,
+  cerrarSesion,
+  crearContinuacion,
+  crearHistoria,
+  crearPerfil,
+  entrarConGoogle,
+  escucharEcos,
+  escucharSesion,
+  leerPerfil,
+} from './firebase'
 
 // En el celular: perfil, progreso de lectura, lugares desbloqueados, borradores y ajustes de prueba.
 // En Firebase (compartido): historias y partes que escriben los usuarios.
 const CLAVE = 'ecos-del-campus:v2'
 
 const INICIAL = {
-  perfil: null, // { seudonimo, etapa }
+  cuenta: null, // uid de Google dueño del progreso guardado en este celular
+  perfil: null, // { seudonimo, etapa } (copia del perfil guardado en Firebase)
   desbloqueados: [], // lugares desbloqueados (QR, código o GPS)
   leidas: [], // ids de partes leídas
   ultimoQR: null, // { lugar, t } última verificación de presencia
@@ -31,7 +42,8 @@ const agregar = (lista, x) => (lista.includes(x) ? lista : [...lista, x])
 
 export function EcosProvider({ children }) {
   const [estado, setEstado] = useState(cargar)
-  const [uid, setUid] = useState(null)
+  const [usuario, setUsuario] = useState(undefined) // undefined = cargando · null = sin sesión
+  const [perfilListo, setPerfilListo] = useState(false)
   const [nube, setNube] = useState({ historias: [], partes: [], estado: 'cargando' })
   const estadoRef = useRef(estado)
   estadoRef.current = estado
@@ -44,7 +56,33 @@ export function EcosProvider({ children }) {
     }
   }, [estado])
 
-  useEffect(() => escucharSesion(setUid), [])
+  // Sesión de Google → perfil guardado en Firebase
+  useEffect(
+    () =>
+      escucharSesion(async (u) => {
+        setUsuario(u)
+        if (!u) {
+          setEstado((s) => (s.perfil ? { ...s, perfil: null } : s))
+          setPerfilListo(true)
+          return
+        }
+        setPerfilListo(false)
+        let perfil = null
+        try {
+          perfil = await leerPerfil(u.uid)
+        } catch {
+          perfil = estadoRef.current.cuenta === u.uid ? estadoRef.current.perfil : null // sin señal: usa la copia local
+        }
+        setEstado((s) =>
+          s.cuenta === u.uid
+            ? { ...s, perfil }
+            : { ...INICIAL, coords: s.coords, sim: s.sim, ayudaVista: s.ayudaVista, cuenta: u.uid, perfil }, // otra cuenta: progreso limpio
+        )
+        setPerfilListo(true)
+      }),
+    [],
+  )
+  const uid = usuario?.uid ?? null
   useEffect(
     () =>
       escucharEcos(
@@ -78,8 +116,13 @@ export function EcosProvider({ children }) {
   )
 
   const registrar = useCallback(async (perfil) => {
-    await reservarSeudonimo(perfil.seudonimo)
+    await crearPerfil(perfil)
     setEstado((s) => ({ ...s, perfil }))
+  }, [])
+
+  const salir = useCallback(async () => {
+    await cerrarSesion()
+    setEstado((s) => ({ ...INICIAL, coords: s.coords, sim: s.sim, ayudaVista: s.ayudaVista }))
   }, [])
 
   const desbloquear = useCallback(
@@ -142,12 +185,17 @@ export function EcosProvider({ children }) {
       console.error('No se pudo borrar todo en la nube', e)
     } finally {
       setEstado({ ...INICIAL, coords, sim })
+      setPerfilListo(true)
     }
   }, [])
 
   const valor = {
     ...estado,
     uid,
+    usuario,
+    cargandoSesion: usuario === undefined || (!!usuario && !perfilListo),
+    entrarConGoogle,
+    salir,
     estadoNube: nube.estado,
     historias,
     lugares,

@@ -17,12 +17,23 @@ import Publicado from './screens/Publicado'
 import ImprimirQR from './screens/ImprimirQR'
 import Calibrar from './screens/Calibrar'
 
-/** Si no hay seudónimo, primero el registro rápido (y luego vuelve a donde iba). */
+/** Sin sesión de Google → Inicio; sin seudónimo → registro (y luego vuelve a donde iba). */
 function ConPerfil({ children }) {
-  const { perfil } = useEcos()
+  const { perfil, usuario, cargandoSesion } = useEcos()
   const loc = useLocation()
-  if (!perfil) return <Navigate to={`/registro?volver=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
+  const volver = encodeURIComponent(loc.pathname + loc.search)
+  if (cargandoSesion) return <Cargando />
+  if (!usuario) return <Navigate to={`/?volver=${volver}`} replace />
+  if (!perfil) return <Navigate to={`/registro?volver=${volver}`} replace />
   return children
+}
+
+function Cargando() {
+  return (
+    <main className="grid min-h-dvh place-items-center text-[15px] text-texto2" aria-live="polite">
+      Cargando…
+    </main>
+  )
 }
 
 export default function App() {

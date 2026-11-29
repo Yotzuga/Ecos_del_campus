@@ -10,6 +10,7 @@ import {
   LocateFixed,
   Lock,
   LockOpen,
+  LogOut,
   MapPin,
   Navigation,
   PenLine,
@@ -19,15 +20,29 @@ import {
 } from 'lucide-react'
 import { useEcos } from '../store'
 import CampusMap from '../components/CampusMap'
-import { Autor, BottomNav, Boton, TipoTag } from '../components/ui'
+import { Autor, Avatar, BottomNav, Boton, EtapaTag, Modal, TipoTag } from '../components/ui'
 import { distancia, formatoMetros, minutosAPie, partesEnLugar } from '../lib'
 import { nombreLugar, nombreMapa, RADIO_PROXIMIDAD_M } from '../data/lugares'
 import { useUbicacion } from '../usePosicion'
 import { useIrAPublicar } from '../navegacion'
 
 export default function Mapa() {
-  const { lugares, historias, leidas, desbloqueados, desbloquear, sim, simular, moverSimulacion, ayudaVista, marcarAyuda } =
-    useEcos()
+  const {
+    lugares,
+    historias,
+    leidas,
+    desbloqueados,
+    desbloquear,
+    sim,
+    simular,
+    moverSimulacion,
+    ayudaVista,
+    marcarAyuda,
+    perfil,
+    usuario,
+    salir,
+  } = useEcos()
+  const [verPerfil, setVerPerfil] = useState(false)
   const nav = useNavigate()
   const ir = useIrAPublicar()
   const [params, setParams] = useSearchParams()
@@ -121,6 +136,42 @@ export default function Mapa() {
         />
       </div>
 
+      {/* Mi perfil */}
+      <button
+        onClick={() => setVerPerfil(true)}
+        className="absolute top-[max(12px,env(safe-area-inset-top))] right-3 z-[870] rounded-full bg-tarjeta p-1 shadow"
+        aria-label="Mi perfil"
+      >
+        <Avatar seudonimo={perfil?.seudonimo} size={34} />
+      </button>
+      <Modal abierto={verPerfil} onCerrar={() => setVerPerfil(false)} etiqueta="Mi perfil">
+        <div className="flex items-center gap-3">
+          <Avatar seudonimo={perfil?.seudonimo} size={52} />
+          <div>
+            <p className="text-[20px] font-bold">{perfil?.seudonimo}</p>
+            <EtapaTag etapa={perfil?.etapa} />
+          </div>
+        </div>
+        <p className="mt-3 text-[13px] text-texto2">
+          Cuenta de Google: {usuario?.email} (solo tú la ves; los demás ven tu seudónimo).
+        </p>
+        <div className="mt-5 space-y-2">
+          <Boton
+            variante="secundario"
+            icono={LogOut}
+            onClick={async () => {
+              await salir()
+              nav('/', { replace: true })
+            }}
+          >
+            Cerrar sesión
+          </Boton>
+          <Boton variante="texto" onClick={() => setVerPerfil(false)}>
+            Volver al mapa
+          </Boton>
+        </div>
+      </Modal>
+
       {/* Encabezado flotante */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[800] flex flex-col items-center gap-2 p-3 pt-[max(12px,env(safe-area-inset-top))]">
         {siguiente ? (
@@ -142,7 +193,7 @@ export default function Mapa() {
         )}
         {fuera && !sim.activo && (
           <div className="pointer-events-auto max-w-[340px] rounded-2xl bg-tinta/90 px-3 py-2 text-center text-[13px] text-white shadow">
-            <b>Estás fuera del campus.</b> Puedes explorar los ecos, pero para leerlos tienes que ir al lugar.
+            <b>Estás fuera del campus.</b> Acércate a la universidad para desbloquear y publicar ecos.
           </div>
         )}
       </div>
@@ -264,7 +315,7 @@ export default function Mapa() {
                       <MapPin size={17} aria-hidden />
                     </span>
                     <span>
-                      <b>Estás aquí.</b> Ya puedes desbloquear los ecos de este lugar.
+                      <b>Estás a menos de 40 m.</b> Ya puedes leer la historia completa.
                     </span>
                   </div>
                   <Boton className="mt-3" icono={LockOpen} onClick={desbloquearAqui}>
