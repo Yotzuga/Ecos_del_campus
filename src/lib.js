@@ -1,0 +1,61 @@
+// Utilidades sin estado
+
+export const COLORES_AUTOR = [
+  { color: '#186A85', suave: '#DBE4E3' }, // petróleo
+  { color: '#2D5FB6', suave: '#DEE3EA' }, // azul
+  { color: '#7E47AF', suave: '#EADFE9' }, // violeta
+  { color: '#626716', suave: '#E6E4D3' }, // oliva
+  { color: '#AA316E', suave: '#F0DCE0' }, // frambuesa
+]
+
+const FIJOS = { 'Café_y_código': 0, Lechuza_azul: 1, 'Búho_nocturno': 2, Grillo_08: 3, Nube_gris: 4 }
+
+/** Cada autor tiene siempre el mismo color, así se distinguen las partes de una historia. */
+export function colorAutor(seudonimo = '') {
+  if (seudonimo in FIJOS) return COLORES_AUTOR[FIJOS[seudonimo]]
+  let h = 0
+  for (const ch of seudonimo) h = (h * 31 + ch.codePointAt(0)) >>> 0
+  return COLORES_AUTOR[h % COLORES_AUTOR.length]
+}
+
+/** Distancia en metros entre dos [lat, lng] */
+export function distancia(a, b) {
+  if (!a || !b) return null
+  const R = 6371000
+  const rad = (x) => (x * Math.PI) / 180
+  const dLat = rad(b[0] - a[0])
+  const dLng = rad(b[1] - a[1])
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(s))
+}
+
+export const formatoMetros = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`)
+export const minutosAPie = (m) => Math.max(1, Math.round(m / 80))
+
+/** Todas las partes ancladas en un lugar: [{ historia, parte, idx }] */
+export function partesEnLugar(historias, lugarId) {
+  const out = []
+  for (const historia of historias)
+    historia.partes.forEach((parte, idx) => {
+      if (parte.lugar === lugarId) out.push({ historia, parte, idx })
+    })
+  return out
+}
+
+/** ¿Escaneó un QR hace poco? (para anclar lo que publique) */
+export const QR_VIGENCIA_MS = 15 * 60 * 1000
+export const qrReciente = (ultimoQR) => (ultimoQR && Date.now() - ultimoQR.t < QR_VIGENCIA_MS ? ultimoQR.lugar : null)
+
+/** Saca el id del lugar de lo que leyó la cámara (URL del QR o código corto) */
+export function resolverLectura(texto, lugares) {
+  if (!texto) return null
+  const m = texto.match(/#\/lugar\/([a-z0-9]+)/i)
+  if (m) {
+    const l = lugares.find((x) => x.id === m[1].toLowerCase())
+    if (l) return l.id
+  }
+  const codigo = texto.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return lugares.find((l) => l.codigo === codigo)?.id ?? null
+}
+
+export const SEUDONIMO_RE = /^[\p{L}\p{N}_]{3,20}$/u

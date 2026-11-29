@@ -1,0 +1,170 @@
+@import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css';
+
+/* Tokens de la guía de estilos del .pen */
+@theme {
+  --color-tinta: #17151f;
+  --color-papel: #f5f1e8;
+  --color-tarjeta: #fbf8f2;
+  --color-borde: #ddd4c2;
+  --color-ambar: #e3a33b;
+  --color-ambar-presionado: #c98b2a;
+  --color-ambar-oscuro: #9a5b12;
+  --color-ambar-suave: #f8ebd3;
+  --color-exito: #2e6b4f;
+  --color-exito-suave: #e1ede5;
+  --color-exito-claro: #7fc4a0;
+  --color-error: #a3392b;
+  --color-error-suave: #f7e4df;
+  --color-error-claro: #f08a78;
+  --color-texto2: #5e5a6b;
+  --color-niebla: #bdb7c9;
+  --color-deshab: #e7e1d4;
+  --color-deshab-texto: #615d6b;
+  --color-presionado: #efe8da;
+  --color-relato-suave: #e7e3ef;
+  --color-relato-texto: #3f3a52;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html,
+body {
+  background: #e9e3d6;
+  color: var(--color-tinta);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Pines del mapa (Leaflet divIcon) ---------- */
+.pin {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+.pin-punto {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgb(23 21 31 / 0.3);
+  cursor: pointer;
+}
+.pin-punto svg {
+  width: 16px;
+  height: 16px;
+}
+.pin--nuevo .pin-punto {
+  background: var(--color-ambar);
+  color: var(--color-tinta);
+}
+.pin-halo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  border-radius: 999px;
+  background: rgb(227 163 59 / 0.3);
+  animation: eco 2.2s ease-out infinite;
+  pointer-events: none;
+}
+.pin--leido .pin-punto {
+  background: var(--color-exito);
+  color: #fff;
+}
+.pin--siguiente .pin-punto {
+  width: 44px;
+  height: 44px;
+  background: var(--color-ambar);
+  color: var(--color-tinta);
+  border-color: var(--color-tinta);
+}
+.pin--tenue .pin-punto {
+  opacity: 0.45;
+}
+.pin--sel .pin-punto {
+  outline: 3px solid var(--color-tinta);
+  outline-offset: 2px;
+}
+.pin-etiqueta {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: #fff;
+  color: var(--color-tinta);
+  font: 600 11px/1 'Inter Variable', sans-serif;
+  padding: 4px 6px;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(23 21 31 / 0.18);
+  pointer-events: none;
+}
+.pin--arriba .pin-etiqueta {
+  top: auto;
+  bottom: 22px;
+}
+.pin--siguiente .pin-etiqueta {
+  top: 28px;
+  background: var(--color-tinta);
+  color: #fff;
+}
+.pin-tu {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--color-tinta);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 8px rgb(23 21 31 / 0.15);
+}
+.pin-tu span {
+  position: absolute;
+  left: 16px;
+  top: -6px;
+  background: var(--color-tinta);
+  color: #fff;
+  font: 700 11px/1 'Inter Variable', sans-serif;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+@keyframes eco {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+.leaflet-container {
+  font-family: 'Inter Variable', sans-serif;
+  background: #f2efe9;
+}
+.leaflet-control-attribution {
+  font-size: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-halo {
+    animation: none;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
