@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { ChevronRight, Keyboard, Lock, LockOpen, PenLine, ScanLine } from 'lucide-react'
 import { useEcos } from '../store'
 import { Autor, BottomNav, Boton, TipoTag, TopBar } from '../components/ui'
-import { partesEnLugar } from '../lib'
+import { partesEnLugar, qrReciente } from '../lib'
 import { nombreLugar } from '../data/lugares'
 import { useIrAPublicar } from '../navegacion'
 
@@ -15,7 +15,7 @@ export default function Lugar() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const { state } = useLocation()
-  const { lugares, historias, desbloquear, desbloqueados, leidas } = useEcos()
+  const { lugares, historias, desbloquear, ultimoQR, leidas } = useEcos()
   const nav = useNavigate()
   const ir = useIrAPublicar()
   const lugar = lugares.find((l) => l.id === id)
@@ -24,7 +24,7 @@ export default function Lugar() {
 
   const c = (params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
   const verificado = !!lugar && (state?.verificado || c === lugar.codigo)
-  const abierto = verificado || (lugar && desbloqueados.includes(lugar.id))
+  const abierto = verificado || (lugar && qrReciente(ultimoQR) === lugar.id)
 
   useEffect(() => {
     if (!lugar || !verificado || hecho.current) return

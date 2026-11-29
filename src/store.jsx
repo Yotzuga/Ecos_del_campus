@@ -136,14 +136,14 @@ export function EcosProvider({ children }) {
     [],
   )
 
-  const publicarHistoria = useCallback(async ({ lugar, titulo, texto, tipo }) => {
+  const publicarHistoria = useCallback(async ({ lugar, titulo, texto, tipo, pos }) => {
     const { perfil } = estadoRef.current
-    const r = await crearHistoria({ titulo, texto, tipo, lugar, autor: { seudonimo: perfil.seudonimo, etapa: perfil.etapa } })
+    const r = await crearHistoria({ titulo, texto, tipo, lugar, pos, autor: { seudonimo: perfil.seudonimo, etapa: perfil.etapa } })
     setEstado((s) => ({ ...s, leidas: agregar(s.leidas, r.parteId) }))
     return r.historiaId
   }, [])
 
-  const continuarHistoria = useCallback(async (historia, { lugar, texto, tipo, titulo }) => {
+  const continuarHistoria = useCallback(async (historia, { lugar, texto, tipo, titulo, pos }) => {
     const { perfil } = estadoRef.current
     const parteId = await crearContinuacion({
       historiaId: historia.id,
@@ -152,6 +152,7 @@ export function EcosProvider({ children }) {
       texto,
       tipo,
       lugar,
+      pos,
       autor: { seudonimo: perfil.seudonimo, etapa: perfil.etapa },
     })
     setEstado((s) => ({ ...s, leidas: agregar(s.leidas, parteId) }))

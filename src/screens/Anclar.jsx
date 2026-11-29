@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { FlaskConical, Hand, Keyboard, MapPin, Navigation2, ScanLine } from 'lucide-react'
+import { FlaskConical, Hand, Keyboard, MapPin, ScanLine } from 'lucide-react'
 import { useEcos } from '../store'
 import CampusMap from '../components/CampusMap'
 import { Boton, TopBar } from '../components/ui'
 import { distancia, formatoMetros } from '../lib'
-import { nombreLugar, nombreMapa, RADIO_PROXIMIDAD_M } from '../data/lugares'
+import { nombreLugar, nombreMapa } from '../data/lugares'
 import { useUbicacion } from '../usePosicion'
 
 /**
@@ -15,7 +15,7 @@ import { useUbicacion } from '../usePosicion'
 export default function Anclar() {
   const [params] = useSearchParams()
   const para = params.get('para') === 'continuar' ? 'continuar' : 'iniciar'
-  const { historias, lugares, desbloquear, sim, moverSimulacion } = useEcos()
+  const { historias, lugares, sim, moverSimulacion } = useEcos()
   const nav = useNavigate()
   const { pos, simulada, fuera } = useUbicacion()
   const historia = para === 'continuar' ? historias.find((h) => h.id === params.get('h')) : null
@@ -63,8 +63,6 @@ export default function Anclar() {
   const linea = lugarSel ? [...ruta, lugarSel.coords] : ruta
   const encuadre = lugarSel ? [...ruta, lugarSel.coords] : ruta.length ? ruta : null
   const dist = lugarSel && pos && !fuera ? distancia(pos, lugarSel.coords) : null
-  const cerca = dist != null && dist <= RADIO_PROXIMIDAD_M
-  const destino = para === 'continuar' ? `/continuar/${historia.id}/${sel}` : `/iniciar/${sel}`
   const consulta = `?para=${para}${historia ? `&h=${historia.id}` : ''}&lugar=${sel}`
 
   return (
@@ -113,27 +111,13 @@ export default function Anclar() {
               <b>{nombreLugar(lugarSel)}</b>
               {dist != null && <span className="text-texto2">· a {formatoMetros(dist)}</span>}
             </div>
-            <p className="mt-1 text-[14px] text-texto2">Para anclar tu {para === 'continuar' ? 'parte' : 'historia'} aquí, demuestra que estás en el lugar.</p>
+            <p className="mt-1 text-[14px] text-texto2">Para anclar tu {para === 'continuar' ? 'parte' : 'historia'} aquí, escanea el QR del letrero de este punto.</p>
             <Boton className="mt-3" icono={ScanLine} onClick={() => nav(`/escanear${consulta}`)}>
               Escanear QR
             </Boton>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <Boton variante="secundario" className="!text-[15px]" icono={Keyboard} onClick={() => nav(`/codigo${consulta}`)}>
-                Escribir código
-              </Boton>
-              <Boton
-                variante="secundario"
-                className="!text-[15px] disabled:border-borde disabled:text-texto2"
-                icono={Navigation2}
-                disabled={!cerca}
-                onClick={() => {
-                  desbloquear(sel)
-                  nav(destino, { replace: true })
-                }}
-              >
-                {cerca ? 'Estoy aquí' : fuera ? 'Fuera del campus' : dist != null ? `GPS: a ${formatoMetros(dist)}` : 'Sin GPS'}
-              </Boton>
-            </div>
+            <Boton variante="secundario" className="mt-2" icono={Keyboard} onClick={() => nav(`/codigo${consulta}`)}>
+              Escribir código del letrero
+            </Boton>
           </>
         )}
       </section>

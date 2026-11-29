@@ -4,7 +4,8 @@ import { BookOpen, Check, CircleAlert, CircleCheck, Feather, Footprints, Map as 
 import { useEcos } from '../store'
 import { Boton, Cadena, LugarAnclado, Modal, TopBar } from '../components/ui'
 import { IDEAS_CONTINUAR, IDEAS_INICIO } from '../data/historias'
-import { historiaLeida, pasaPor, qrReciente } from '../lib'
+import { distancia, historiaLeida, pasaPor, qrReciente } from '../lib'
+import { useUbicacion } from '../usePosicion'
 
 const MAX = 800
 const MIN = 20
@@ -27,6 +28,7 @@ export default function FormEco({ modo }) {
   const [error, setError] = useState(null)
   const [conflicto, setConflicto] = useState(null) // { n }
   const areaRef = useRef(null)
+  const { pos } = useUbicacion()
   const partesAlAbrir = useRef(historia?.partes.length)
   // Las reglas se revisan al abrir (si llega una parte nueva mientras escribe, no lo sacamos del formulario)
   const [reglaAlAbrir] = useState(() =>
@@ -97,7 +99,9 @@ export default function FormEco({ modo }) {
     if (!listo || enviando) return
     setEnviando(true)
     setError(null)
-    const datos = { titulo: titulo.trim(), texto: texto.trim(), tipo, lugar: lugar.id }
+    // Posición exacta donde se escribió (solo si está cerca del letrero): así el eco "orbita" el punto
+    const exacta = pos && distancia(pos, lugar.coords) <= 60 ? [+pos[0].toFixed(6), +pos[1].toFixed(6)] : null
+    const datos = { titulo: titulo.trim(), texto: texto.trim(), tipo, lugar: lugar.id, pos: exacta }
     try {
       if (modo === 'iniciar') {
         const id = await publicarHistoria(datos)

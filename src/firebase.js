@@ -123,7 +123,7 @@ export function escucharEcos(cb, onError) {
 const idParte = (historiaId, n) => `${historiaId}_${n}`
 
 /** Nueva historia: crea la historia y su parte 1 (funciona sin señal: se envía al volver la conexión). */
-export async function crearHistoria({ titulo, autor, lugar, tipo, texto }) {
+export async function crearHistoria({ titulo, autor, lugar, tipo, texto, pos }) {
   const uid = await uidActual()
   const ref = doc(collection(db, 'historias'))
   const b = writeBatch(db)
@@ -135,6 +135,7 @@ export async function crearHistoria({ titulo, autor, lugar, tipo, texto }) {
     lugar,
     tipo,
     texto,
+    ...(pos ? { pos } : {}),
     creada: serverTimestamp(),
   })
   // Sin señal, Firestore guarda el cambio y lo envía al volver la conexión: no esperamos más de 4 s
@@ -146,7 +147,7 @@ export async function crearHistoria({ titulo, autor, lugar, tipo, texto }) {
  * Continuar: la parte n solo se crea si nadie la publicó antes.
  * Si otra persona se adelantó, lanza ErrorEcos('conflicto').
  */
-export async function crearContinuacion({ historiaId, n, autor, lugar, tipo, titulo, texto }) {
+export async function crearContinuacion({ historiaId, n, autor, lugar, tipo, titulo, texto, pos }) {
   const uid = await uidActual()
   const ref = doc(db, 'partes', idParte(historiaId, n))
   const limite = new Promise((_, no) => setTimeout(() => no(new ErrorEcos('sin-conexion', 'Sin conexión')), 12000))
@@ -155,6 +156,7 @@ export async function crearContinuacion({ historiaId, n, autor, lugar, tipo, tit
     if (s.exists()) throw new ErrorEcos('conflicto', 'Alguien acaba de continuar esta historia.')
     const datos = { historiaId, n, autor: { ...autor, uid }, lugar, tipo, texto, creada: serverTimestamp() }
     if (titulo) datos.titulo = titulo
+    if (pos) datos.pos = pos
     tx.set(ref, datos)
   })])
   return ref.id

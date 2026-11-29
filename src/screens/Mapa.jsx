@@ -2,14 +2,11 @@ import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   CircleCheck,
   FlaskConical,
   Keyboard,
   LocateFixed,
   Lock,
-  LockOpen,
   LogOut,
   MapPin,
   Navigation,
@@ -20,8 +17,8 @@ import {
 } from 'lucide-react'
 import { useEcos } from '../store'
 import CampusMap from '../components/CampusMap'
-import { Autor, Avatar, BottomNav, Boton, EtapaTag, Modal, TipoTag } from '../components/ui'
-import { distancia, formatoMetros, minutosAPie, partesEnLugar } from '../lib'
+import { Avatar, BottomNav, Boton, EtapaTag, Modal, TipoTag } from '../components/ui'
+import { colorAutor, distancia, formatoMetros, minutosAPie, partesEnLugar, posicionesOrbita, puedeLeer, qrReciente } from '../lib'
 import { nombreLugar, nombreMapa, RADIO_PROXIMIDAD_M } from '../data/lugares'
 import { useUbicacion } from '../usePosicion'
 import { useIrAPublicar } from '../navegacion'
@@ -31,8 +28,7 @@ export default function Mapa() {
     lugares,
     historias,
     leidas,
-    desbloqueados,
-    desbloquear,
+    ultimoQR,
     sim,
     simular,
     moverSimulacion,
@@ -49,7 +45,7 @@ export default function Mapa() {
   const { pos, error: errorPos, reintentar, simulada, fuera } = useUbicacion()
 
   const sel = params.get('lugar')
-  const [verIdx, setVerIdx] = useState(0)
+  const [ecoSel, setEcoSel] = useState(null)
   const [comoLlegar, setComoLlegar] = useState(false)
   const [centrar, setCentrar] = useState(null)
 
@@ -78,7 +74,7 @@ export default function Mapa() {
   const elegir = useCallback(
     (id) => {
       if (siguiente) return
-      setVerIdx(0)
+      setEcoSel(null)
       setComoLlegar(false)
       setParams({ lugar: id }, { replace: true })
     },
@@ -92,8 +88,18 @@ export default function Mapa() {
     const leida = (x) => x.parte.propia || leidas.includes(x.parte.id)
     return [...ps.filter((x) => !leida(x)), ...ps.filter(leida)]
   }, [historias, lugarSel, leidas])
-  const actual = partesSel[Math.min(verIdx, partesSel.length - 1)]
-  const desbloqueado = lugarSel && desbloqueados.includes(lugarSel.id)
+  const verificadoAqui = lugarSel && qrReciente(ultimoQR) === lugarSel.id
+  const orbita = useMemo(() => {
+    if (!lugarSel) return null
+    const pos = posicionesOrbita(lugarSel, partesSel)
+    return partesSel.map((x, i) => ({
+      id: x.parte.id,
+      coords: pos[i],
+      color: colorAutor(x.parte.autor.seudonimo).color,
+      bloqueado: !puedeLeer(x.parte, ultimoQR, leidas),
+      activo: ecoSel === x.parte.id,
+    }))
+  }, [lugarSel, partesSel, ultimoQR, leidas, ecoSel])
 
   const distSel = lugarSel && pos && !fuera ? distancia(pos, lugarSel.coords) : null
   const cerca = distSel != null && distSel <= RADIO_PROXIMIDAD_M
@@ -109,12 +115,11 @@ export default function Mapa() {
   } else if (comoLlegar && lugarSel && pos && !fuera) {
     linea = [pos, lugarSel.coords]
     encuadre = [pos, lugarSel.coords]
+  } else if (lugarSel) {
+    // Acercar al punto para ver sus ecos en órbita (encima de la hoja inferior)
+    encuadre = [lugarSel.coords, ...(orbita ?? []).map((e) => e.coords)]
   }
 
-  const desbloquearAqui = () => {
-    desbloquear(lugarSel.id)
-    nav(`/lugar/${lugarSel.id}`, { state: { verificado: true } })
-  }
 
   const textoDistancia = fuera ? 'Fuera del campus' : distSel != null ? `a ${formatoMetros(distSel)}` : null
 
@@ -133,6 +138,9 @@ export default function Mapa() {
           linea={linea}
           encuadre={encuadre}
           centrarEn={centrar}
+          orbita={orbita}
+          onOrbitaClick={setEcoSel}
+          zona={lugarSel && !siguiente ? { coords: lugarSel.coords, radio: RADIO_PROXIMIDAD_M } : null}
         />
       </div>
 
@@ -244,10 +252,10 @@ export default function Mapa() {
         </div>
       )}
 
-      {/* Adelanto del punto */}
+      {/* Punto elegido: sus ecos en órbita */}
       {lugarSel && !siguiente && (
         <section
-          className="absolute inset-x-0 bottom-[84px] z-[850] mx-2 rounded-3xl bg-tarjeta p-4 shadow-[0_-4px_24px_rgb(23_21_31/0.18)]"
+          className="absolute inset-x-0 bottom-[84px] z-[850] mx-2 max-h-[56dvh] overflow-y-auto rounded-3xl bg-tarjeta p-4 shadow-[0_-4px_24px_rgb(23_21_31/0.18)]"
           aria-label={`Ecos en ${nombreLugar(lugarSel)}`}
         >
           <div className="mx-auto -mt-1 mb-2 h-1 w-10 rounded-full bg-borde" aria-hidden />
@@ -264,7 +272,7 @@ export default function Mapa() {
             </button>
           </div>
 
-          {!actual ? (
+          {!partesSel.length ? (
             <>
               <h2 className="mt-3 text-[22px] font-bold">Aún no hay ecos aquí</h2>
               <p className="text-[15px] text-texto2">Sé el primero en contar algo en este lugar.</p>
@@ -274,61 +282,52 @@ export default function Mapa() {
             </>
           ) : (
             <>
-              <div className="mt-2 flex items-center gap-2">
-                <TipoTag tipo={actual.parte.tipo} />
-                <span className="text-[13px] text-texto2">
-                  Parte {actual.idx + 1} de {actual.historia.partes.length}
-                </span>
-                {partesSel.length > 1 && (
-                  <span className="ml-auto flex items-center gap-1 text-[13px] text-texto2">
-                    <button
-                      className="grid size-8 place-items-center rounded-full active:bg-presionado"
-                      onClick={() => setVerIdx((i) => (i - 1 + partesSel.length) % partesSel.length)}
-                      aria-label="Eco anterior"
-                    >
-                      <ChevronLeft size={18} />
-                    </button>
-                    {Math.min(verIdx, partesSel.length - 1) + 1}/{partesSel.length}
-                    <button
-                      className="grid size-8 place-items-center rounded-full active:bg-presionado"
-                      onClick={() => setVerIdx((i) => (i + 1) % partesSel.length)}
-                      aria-label="Eco siguiente"
-                    >
-                      <ChevronRight size={18} />
-                    </button>
-                  </span>
-                )}
-              </div>
-              <h2 className="mt-2 text-[22px] leading-tight font-bold">{actual.parte.titulo ?? actual.historia.titulo}</h2>
-              <div className="mt-2">
-                <Autor autor={actual.parte.autor} />
-              </div>
+              <p className="mt-2 text-[13px] text-texto2">
+                {partesSel.length} {partesSel.length === 1 ? 'eco orbita' : 'ecos orbitan'} este punto
+              </p>
+              <ul className="mt-2 space-y-2">
+                {partesSel.map((x) => {
+                  const libre = puedeLeer(x.parte, ultimoQR, leidas)
+                  const { color } = colorAutor(x.parte.autor.seudonimo)
+                  return (
+                    <li key={x.parte.id}>
+                      <button
+                        onClick={() => (libre ? nav(`/eco/${x.historia.id}/${x.idx}`) : setEcoSel(x.parte.id))}
+                        className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left ${
+                          ecoSel === x.parte.id ? 'border-tinta' : 'border-borde'
+                        } bg-papel/60 active:bg-presionado`}
+                      >
+                        <span className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <TipoTag tipo={x.parte.tipo} />
+                            <span className="text-[12px] text-texto2">
+                              Parte {x.idx + 1} de {x.historia.partes.length}
+                            </span>
+                          </span>
+                          <span className="mt-1 block truncate text-[16px] font-semibold">{x.parte.titulo ?? x.historia.titulo}</span>
+                          <span className="block text-[13px] text-texto2">{x.parte.autor.seudonimo}</span>
+                        </span>
+                        {libre ? (
+                          <BookOpen size={20} className="shrink-0 text-exito" aria-label="Leer" />
+                        ) : (
+                          <Lock size={18} className="shrink-0 text-texto2" aria-label="Bloqueado" />
+                        )}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
 
-              {desbloqueado ? (
-                <Boton className="mt-4" icono={BookOpen} onClick={() => nav(`/eco/${actual.historia.id}/${actual.idx}`)}>
-                  Leer el eco
-                </Boton>
-              ) : cerca ? (
-                <>
-                  <div className="mt-3 flex items-center gap-3 rounded-2xl bg-exito p-3 text-[14px] text-white">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-exito">
-                      <MapPin size={17} aria-hidden />
-                    </span>
-                    <span>
-                      <b>Estás a menos de 40 m.</b> Ya puedes leer la historia completa.
-                    </span>
-                  </div>
-                  <Boton className="mt-3" icono={LockOpen} onClick={desbloquearAqui}>
-                    Desbloquear
-                  </Boton>
-                </>
-              ) : (
+              {!verificadoAqui && (
                 <>
                   <div className="mt-3 flex items-center gap-3 rounded-2xl bg-tinta p-3 text-[14px] text-white">
                     <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ambar text-tinta">
                       <Lock size={17} aria-hidden />
                     </span>
-                    Ve a este lugar y escanea su código QR para leer la historia completa
+                    {cerca
+                      ? 'Estás cerca. Escanea el QR del letrero para leer los ecos de este punto.'
+                      : 'Ve a este punto y escanea su QR para leer los ecos que orbitan aquí.'}
                   </div>
                   {comoLlegar && (!pos || fuera) && (
                     <p className="mt-2 text-[13px] text-error">
@@ -336,28 +335,39 @@ export default function Mapa() {
                     </p>
                   )}
                   <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-                    <Boton
-                      icono={Navigation}
-                      onClick={() => {
-                        setComoLlegar(true)
-                        if (!pos) reintentar()
-                      }}
-                    >
-                      Cómo llegar
-                    </Boton>
-                    <Boton variante="secundario" className="!w-14 !px-0" onClick={() => nav('/escanear')} aria-label="Escanear QR">
-                      <ScanLine size={22} />
-                    </Boton>
+                    {cerca ? (
+                      <Boton icono={ScanLine} onClick={() => nav('/escanear')}>
+                        Escanear QR
+                      </Boton>
+                    ) : (
+                      <Boton
+                        icono={Navigation}
+                        onClick={() => {
+                          setComoLlegar(true)
+                          if (!pos) reintentar()
+                        }}
+                      >
+                        Cómo llegar
+                      </Boton>
+                    )}
+                    {!cerca && (
+                      <Boton variante="secundario" className="!w-14 !px-0" onClick={() => nav('/escanear')} aria-label="Escanear QR">
+                        <ScanLine size={22} />
+                      </Boton>
+                    )}
                   </div>
+                  <button
+                    onClick={() => nav('/codigo')}
+                    className="mx-auto mt-2 flex items-center gap-1.5 text-[13px] font-medium text-texto2 underline underline-offset-2"
+                  >
+                    <Keyboard size={14} /> ¿Sin señal? Escribe el código del letrero
+                  </button>
                 </>
               )}
-              {!desbloqueado && (
-                <button
-                  onClick={() => nav('/codigo')}
-                  className="mx-auto mt-2 flex items-center gap-1.5 text-[13px] font-medium text-texto2 underline underline-offset-2"
-                >
-                  <Keyboard size={14} /> ¿Sin señal? Escribe el código del letrero
-                </button>
+              {verificadoAqui && (
+                <Boton variante="secundario" className="mt-3" icono={PenLine} onClick={() => ir.iniciar(lugarSel.id)}>
+                  Iniciar una historia aquí
+                </Boton>
               )}
             </>
           )}
@@ -386,22 +396,9 @@ export default function Mapa() {
               <X size={18} />
             </button>
           </div>
-          {pos && !fuera && distancia(pos, lugarSig.coords) <= RADIO_PROXIMIDAD_M ? (
-            <Boton
-              className="mt-4"
-              icono={LockOpen}
-              onClick={() => {
-                desbloquear(lugarSig.id)
-                nav(`/eco/${siguiente.historia.id}/${sigIdx}`)
-              }}
-            >
-              Estás aquí · Desbloquear
-            </Boton>
-          ) : (
-            <Boton className="mt-4" icono={ScanLine} onClick={() => nav('/escanear')}>
-              Escanear al llegar
-            </Boton>
-          )}
+          <Boton className="mt-4" icono={ScanLine} onClick={() => nav('/escanear')}>
+            Escanear al llegar
+          </Boton>
         </section>
       )}
 

@@ -70,3 +70,22 @@ export const partesPorLeer = (h, leidas) => h.partes.filter((p) => !p.propia && 
 export const pasaPor = (h, lugarId) => h.partes.some((p) => p.lugar === lugarId)
 
 export const SEUDONIMO_RE = /^[\p{L}\p{N}_]{3,20}$/u
+
+/** Se puede leer una parte si es tuya, ya la leíste o escaneaste el QR de su punto hace poco. */
+export const puedeLeer = (parte, ultimoQR, leidas) =>
+  !!parte && (parte.propia || leidas.includes(parte.id) || qrReciente(ultimoQR) === parte.lugar)
+
+/**
+ * Dónde se dibuja cada eco alrededor de su punto: en la ubicación exacta donde se escribió
+ * (si se guardó) o, si no, repartidos en un anillo de ~14 m alrededor del letrero.
+ */
+export function posicionesOrbita(lugar, partes) {
+  const sinPos = partes.filter((x) => !x.parte.pos)
+  return partes.map((x) => {
+    if (x.parte.pos) return x.parte.pos
+    const i = sinPos.indexOf(x)
+    const ang = (2 * Math.PI * i) / Math.max(sinPos.length, 1) - Math.PI / 2
+    const m = 14
+    return [lugar.coords[0] + (m * Math.sin(ang)) / 111320, lugar.coords[1] + (m * Math.cos(ang)) / 108860]
+  })
+}

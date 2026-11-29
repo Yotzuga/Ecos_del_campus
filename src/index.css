@@ -136,6 +136,28 @@ body {
   background: var(--color-tinta);
   color: #fff;
 }
+.eco-orbita {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--c);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(23 21 31 / 0.35);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.eco-orbita svg {
+  width: 10px;
+  height: 10px;
+}
+.eco-orbita--activo {
+  width: 24px;
+  height: 24px;
+  outline: 3px solid var(--color-tinta);
+}
 .pin-tu {
   position: absolute;
   transform: translate(-50%, -50%);
