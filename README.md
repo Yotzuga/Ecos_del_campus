@@ -45,7 +45,8 @@ Están en `firestore.rules`. Si las cambias, pégalas en Firebase → Firestore 
 | Auditorio · Pab. H | `h` | PH-N8TZ |
 | Jardín central | `jardin` | JC-CHQ4 |
 | Pileta | `pileta` | PI-44XL |
-| Centro Cultural · Pab. L1 | `l1` | L1-FXQN |
+| Centro Cultural · Pab. L3 | `l1` | L3-FXQN |
+| Pabellón A1 | `a1` | A1-WK3D |
 | Pabellón A2 | `a2` | A2-5BKM |
 | Pabellón B | `b` | PB-22SV |
 | Pabellón G | `g` | PG-QQT8 |

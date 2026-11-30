@@ -94,6 +94,19 @@ export const HISTORIAS_SEMILLA = [
       }),
     ],
   },
+  {
+    id: 'aula-a1',
+    titulo: 'La fila de atrás del A1',
+    partes: [
+      p('aula-a1', 1, {
+        autor: { seudonimo: 'Nube_gris', etapa: 'veterano' },
+        lugar: 'a1',
+        tipo: 'vivencia',
+        texto:
+          'En el A1 llevé Matemática Básica, como casi todos los cachimbos. Las primeras semanas me sentaba en la fila de atrás para pasar desapercibido, hasta que un jefe de práctica me dijo: «Adelante se escucha mejor y nadie te va a juzgar por preguntar». Me cambié de sitio y aprobé. Si estás empezando aquí, siéntate adelante aunque te dé roche.',
+      }),
+    ],
+  },
 ]
 
 /** Ideas para empezar (se insertan en el texto) */

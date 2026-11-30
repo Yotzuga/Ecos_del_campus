@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { useEcos } from '../store'
 import CampusMap from '../components/CampusMap'
-import { Avatar, BottomNav, Boton, EtapaTag, Modal, TipoTag } from '../components/ui'
+import { Avatar, BottomNav, Boton, Cadena, EtapaTag, Modal, TipoTag } from '../components/ui'
 import { colorAutor, distancia, formatoMetros, minutosAPie, partesEnLugar, posicionesOrbita, puedeLeer, qrReciente } from '../lib'
 import { nombreLugar, nombreMapa, RADIO_PROXIMIDAD_M } from '../data/lugares'
 import { useUbicacion } from '../usePosicion'
@@ -96,6 +96,18 @@ export default function Mapa() {
     const leida = (x) => x.parte.propia || leidas.includes(x.parte.id)
     return [...ps.filter((x) => !leida(x)), ...ps.filter(leida)]
   }, [historias, lugarSel, leidas])
+  const actualSel = partesSel.find((x) => x.parte.id === ecoSel) ?? null
+  const rutaSel = actualSel
+    ? actualSel.historia.partes.map((p) => lugares.find((l) => l.id === p.lugar)?.coords).filter(Boolean)
+    : null
+  const numeroDe = useCallback(
+    (l) => {
+      if (!actualSel) return null
+      const i = actualSel.historia.partes.findIndex((p) => p.lugar === l.id)
+      return i >= 0 ? i + 1 : null
+    },
+    [actualSel],
+  )
   const verificadoAqui = lugarSel && qrReciente(ultimoQR) === lugarSel.id
   const orbita = useMemo(() => {
     if (!lugarSel) return null
@@ -123,6 +135,10 @@ export default function Mapa() {
   } else if (comoLlegar && lugarSel && pos && !fuera) {
     linea = [pos, lugarSel.coords]
     encuadre = [pos, lugarSel.coords]
+  } else if (actualSel) {
+    // Ruta completa de la historia elegida: de dónde empieza y dónde termina
+    linea = rutaSel
+    encuadre = rutaSel
   } else if (lugarSel) {
     // Acercar al punto para ver sus ecos en órbita (encima de la hoja inferior)
     encuadre = [lugarSel.coords, ...(orbita ?? []).map((e) => e.coords)]
@@ -138,7 +154,9 @@ export default function Mapa() {
           lugares={lugares}
           estadoDe={estadoDe}
           etiquetaDe={etiquetaDe}
-          insigniaDe={insigniaDe}
+          insigniaDe={actualSel ? undefined : insigniaDe}
+          numeroDe={numeroDe}
+          margenAbajo={actualSel ? 330 : 480}
           seleccionado={sel}
           onSelect={elegir}
           pos={fuera ? null : pos}
@@ -333,7 +351,38 @@ export default function Mapa() {
             </button>
           </div>
 
-          {!partesSel.length ? (
+          {actualSel ? (
+            <div className="mt-2">
+              <Cadena
+                historia={actualSel.historia}
+                lugares={lugares}
+                actual={actualSel.idx}
+                bloqueada={(p) => !puedeLeer(p, ultimoQR, leidas)}
+              />
+              <div className="mt-2 flex items-center gap-2">
+                <TipoTag tipo={actualSel.parte.tipo} />
+                <span className="text-[12px] text-texto2">
+                  Parte {actualSel.idx + 1} de {actualSel.historia.partes.length} · la línea marca su recorrido
+                </span>
+              </div>
+              <h2 className="mt-1 truncate text-[18px] font-bold">{actualSel.parte.titulo ?? actualSel.historia.titulo}</h2>
+              {puedeLeer(actualSel.parte, ultimoQR, leidas) ? (
+                <Boton className="mt-3 !h-12" icono={BookOpen} onClick={() => nav(`/eco/${actualSel.historia.id}/${actualSel.idx}`)}>
+                  Leer el eco
+                </Boton>
+              ) : (
+                <Boton className="mt-3 !h-12" icono={ScanLine} onClick={() => nav('/escanear')}>
+                  Escanear el QR para leer
+                </Boton>
+              )}
+              <button
+                onClick={() => setEcoSel(null)}
+                className="mx-auto mt-2 block text-[13px] font-medium text-texto2 underline underline-offset-2"
+              >
+                {partesSel.length === 1 ? 'Volver a la lista' : `Ver los ${partesSel.length} ecos de este punto`}
+              </button>
+            </div>
+          ) : !partesSel.length ? (
             <>
               <h2 className="mt-3 text-[22px] font-bold">Aún no hay ecos aquí</h2>
               <p className="text-[15px] text-texto2">Sé el primero en contar algo en este lugar.</p>
@@ -353,7 +402,7 @@ export default function Mapa() {
                   return (
                     <li key={x.parte.id}>
                       <button
-                        onClick={() => (libre ? nav(`/eco/${x.historia.id}/${x.idx}`) : setEcoSel(x.parte.id))}
+                        onClick={() => setEcoSel(x.parte.id)}
                         className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left ${
                           ecoSel === x.parte.id ? 'border-tinta' : 'border-borde'
                         } bg-papel/60 active:bg-presionado`}
