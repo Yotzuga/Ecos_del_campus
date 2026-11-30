@@ -8,6 +8,8 @@ import {
   LocateFixed,
   Lock,
   LogOut,
+  List,
+  Map as MapIcon,
   MapPin,
   Navigation,
   PenLine,
@@ -66,6 +68,12 @@ export default function Mapa() {
     },
     [historias, leidas, lugarSig],
   )
+  const sinLeer = useCallback(
+    (l) => partesEnLugar(historias, l.id).filter((x) => !x.parte.propia && !leidas.includes(x.parte.id)).length,
+    [historias, leidas],
+  )
+  const insigniaDe = useCallback((l) => (lugarSig ? 0 : sinLeer(l)), [sinLeer, lugarSig])
+  const [verLista, setVerLista] = useState(false)
   const etiquetaDe = useCallback(
     (l) => (lugarSig && l.id === lugarSig.id ? `Siguiente: ${nombreMapa(l)}` : undefined),
     [lugarSig],
@@ -130,6 +138,7 @@ export default function Mapa() {
           lugares={lugares}
           estadoDe={estadoDe}
           etiquetaDe={etiquetaDe}
+          insigniaDe={insigniaDe}
           seleccionado={sel}
           onSelect={elegir}
           pos={fuera ? null : pos}
@@ -187,8 +196,21 @@ export default function Mapa() {
             <CircleCheck size={15} /> Parte {sigIdx} leída · {nombreLugar(lugarPrev)}
           </div>
         ) : (
-          <div className="pointer-events-auto rounded-full bg-tarjeta/95 px-4 py-2 text-[14px] font-semibold shadow">
-            Toca un punto para ver sus ecos
+          <div className="pointer-events-auto flex rounded-full bg-tarjeta/95 p-1 text-[14px] font-semibold shadow" role="tablist">
+            {[
+              [false, 'Mapa', MapIcon],
+              [true, 'Lista', List],
+            ].map(([v, txt, I]) => (
+              <button
+                key={txt}
+                role="tab"
+                aria-selected={verLista === v}
+                onClick={() => setVerLista(v)}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 ${verLista === v ? 'bg-tinta text-white' : 'text-tinta'}`}
+              >
+                <I size={16} aria-hidden /> {txt}
+              </button>
+            ))}
           </div>
         )}
         {sim.activo && (
@@ -206,8 +228,47 @@ export default function Mapa() {
         )}
       </div>
 
+      {/* Lista de lugares (alternativa accesible al mapa) */}
+      {verLista && !siguiente && (
+        <section
+          className="absolute inset-x-0 top-[calc(max(12px,env(safe-area-inset-top))+56px)] bottom-[84px] z-[860] overflow-y-auto bg-papel px-4 pt-3 pb-4"
+          aria-label="Lista de lugares"
+        >
+          <ul className="space-y-2">
+            {[...lugares]
+              .map((l) => ({ l, n: partesEnLugar(historias, l.id).length, nuevos: sinLeer(l), d: pos && !fuera ? distancia(pos, l.coords) : null }))
+              .sort((a, b) => (a.d != null && b.d != null ? a.d - b.d : b.nuevos - a.nuevos || b.n - a.n))
+              .map(({ l, n, nuevos, d }) => (
+                <li key={l.id}>
+                  <button
+                    onClick={() => {
+                      setVerLista(false)
+                      elegir(l.id)
+                    }}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-borde bg-tarjeta p-3 text-left active:bg-presionado"
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ambar-suave text-ambar-oscuro">
+                      <MapPin size={20} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[16px] font-semibold">{nombreLugar(l)}</span>
+                      <span className="block text-[13px] text-texto2">
+                        {n ? `${n} ${n === 1 ? 'eco' : 'ecos'}` : 'Sin ecos'}
+                        {d != null && ` · a ${formatoMetros(d)}`}
+                      </span>
+                    </span>
+                    {nuevos > 0 && (
+                      <span className="rounded-full bg-error px-2 py-0.5 text-[12px] font-bold text-white">{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</span>
+                    )}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+
       {/* Leyenda + ubicarme */}
-      {!lugarSel && !siguiente && (
+      {!lugarSel && !siguiente && !verLista && (
         <div className="absolute inset-x-0 bottom-[96px] z-[800] flex items-end justify-between px-4">
           <div className="flex items-center gap-2.5 rounded-full bg-tarjeta/95 px-3 py-2 text-[12px] font-medium shadow">
             <span className="flex items-center gap-1">

@@ -15,6 +15,8 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  updateDoc,
+  arrayUnion,
   where,
   writeBatch,
 } from 'firebase/firestore'
@@ -60,10 +62,28 @@ export async function entrarConGoogle() {
 
 export const cerrarSesion = () => signOut(auth)
 
-/** Perfil guardado en Firebase (seudónimo y etapa) o null si aún no lo creó */
+/** Perfil guardado en Firebase: { perfil: { seudonimo, etapa }, leidas: [ids] } o null si aún no lo creó */
 export async function leerPerfil(uid) {
   const s = await getDoc(doc(db, 'usuarios', uid))
-  return s.exists() ? { seudonimo: s.data().seudonimo, etapa: s.data().etapa } : null
+  if (!s.exists()) return null
+  const d = s.data()
+  return { perfil: { seudonimo: d.seudonimo, etapa: d.etapa }, leidas: d.leidas ?? [] }
+}
+
+/** Guarda en la cuenta que esta parte ya se leyó (así no se pierde al cambiar de cuenta o de celular) */
+export function guardarLeidas(ids) {
+  const u = auth.currentUser
+  if (!u || !ids.length) return
+  updateDoc(doc(db, 'usuarios', u.uid), { leidas: arrayUnion(...ids) }).catch(() => {})
+}
+
+/** Borra un eco propio. Si era la única parte de una historia nueva, borra también la historia. */
+export async function borrarParte({ parteId, historiaId, borrarHistoria }) {
+  await uidActual()
+  const b = writeBatch(db)
+  b.delete(doc(db, 'partes', parteId))
+  if (borrarHistoria) b.delete(doc(db, 'historias', historiaId))
+  await b.commit()
 }
 
 async function uidActual() {

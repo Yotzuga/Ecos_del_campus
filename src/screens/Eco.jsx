@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { CircleCheck, Lock, LockOpen, Map as MapIcon, Navigation, PenLine, Route, ScanLine } from 'lucide-react'
+import { CircleCheck, Footprints, Lock, LockOpen, Map as MapIcon, Navigation, PenLine, Route, ScanLine, Trash2 } from 'lucide-react'
 import { useEcos } from '../store'
-import { Autor, BottomNav, Boton, Cadena, TipoTag, TopBar } from '../components/ui'
+import { Autor, BottomNav, Boton, Cadena, Modal, TipoTag, TopBar } from '../components/ui'
 import { colorAutor, partesPorLeer, puedeLeer } from '../lib'
 import { useIrAPublicar } from '../navegacion'
 import ContinuarBloqueado from '../components/ContinuarBloqueado'
@@ -11,7 +11,10 @@ import { nombreLugar } from '../data/lugares'
 export default function Eco() {
   const { h, i } = useParams()
   const idx = Number(i)
-  const { historias, lugares, ultimoQR, leidas, marcarLeida, perfil } = useEcos()
+  const { historias, lugares, ultimoQR, leidas, marcarLeida, perfil, eliminarParte, cambiarLetra, tamLetra = 17 } = useEcos()
+  const [borrar, setBorrar] = useState(false)
+  const [borrando, setBorrando] = useState(false)
+  const [errorBorrar, setErrorBorrar] = useState(null)
   const nav = useNavigate()
   const ir = useIrAPublicar()
   const [bloqueo, setBloqueo] = useState(false)
@@ -53,7 +56,21 @@ export default function Eco() {
 
   return (
     <main className="min-h-dvh pb-[220px]">
-      <TopBar titulo={nombreLugar(lugar)} onBack={() => nav('/mapa')} />
+      <TopBar
+        titulo={nombreLugar(lugar)}
+        onBack={() => nav('/mapa')}
+        derecha={
+          parte.propia && !parte.pendiente ? (
+            <button
+              onClick={() => setBorrar(true)}
+              className="grid size-11 place-items-center rounded-full text-error active:bg-presionado"
+              aria-label="Eliminar mi eco"
+            >
+              <Trash2 size={20} />
+            </button>
+          ) : null
+        }
+      />
       <div className="px-4">
         <Cadena historia={historia} lugares={lugares} actual={idx} bloqueada={bloqueada} />
 
@@ -86,15 +103,26 @@ export default function Eco() {
               {parte.propia ? 'Escrito por ti en ' : 'Desbloqueado con el QR de '}
               {nombreLugar(lugar)}
             </p>
-            <div className="mt-4">
+            <p className="mt-2 flex items-center gap-2 text-[13px] text-texto2">
+              <Footprints size={15} aria-hidden /> Detente para leer: no leas mientras caminas.
+            </p>
+            <div className="mt-4 flex items-center justify-between">
               <TipoTag tipo={parte.tipo} />
+              <span className="flex items-center gap-1" role="group" aria-label="Tamaño del texto">
+                <button onClick={() => cambiarLetra(-1)} className="grid h-9 min-w-9 place-items-center rounded-lg border border-borde px-2 text-[14px] font-bold active:bg-presionado" aria-label="Letra más pequeña">
+                  A−
+                </button>
+                <button onClick={() => cambiarLetra(1)} className="grid h-9 min-w-9 place-items-center rounded-lg border border-borde px-2 text-[18px] font-bold active:bg-presionado" aria-label="Letra más grande">
+                  A+
+                </button>
+              </span>
             </div>
             <h2 className="mt-3 text-[28px] leading-tight font-extrabold tracking-tight">{parte.titulo ?? historia.titulo}</h2>
             {idx > 0 && <p className="mt-1 text-[14px] text-texto2">Continuación de «{historia.titulo}»</p>}
             <div className="mt-3">
               <Autor autor={parte.autor} esTu={parte.autor.seudonimo === perfil?.seudonimo && parte.propia} />
             </div>
-            <p className="mt-5 border-l-4 pl-4 text-[17px] leading-relaxed whitespace-pre-line" style={{ borderColor: color }}>
+            <p className="mt-5 border-l-4 pl-4 leading-relaxed whitespace-pre-line" style={{ borderColor: color, fontSize: tamLetra }}>
               {parte.texto}
             </p>
 
@@ -133,6 +161,50 @@ export default function Eco() {
           )}
         </div>
       )}
+      <Modal abierto={borrar} onCerrar={() => setBorrar(false)} etiqueta="¿Eliminar tu eco?">
+        {esUltima ? (
+          <>
+            <h2 className="text-[22px] font-bold">¿Eliminar tu eco?</h2>
+            <p className="mt-1 text-[15px] text-texto2">
+              {historia.partes.length === 1 ? 'Se borrará la historia completa.' : 'Se borrará tu parte; las anteriores se mantienen.'} No se puede deshacer.
+            </p>
+            {errorBorrar && <p className="mt-2 text-[13px] text-error">{errorBorrar}</p>}
+            <div className="mt-5 space-y-2">
+              <Boton
+                className="!bg-error !text-white"
+                icono={Trash2}
+                disabled={borrando}
+                onClick={async () => {
+                  setBorrando(true)
+                  setErrorBorrar(null)
+                  try {
+                    await eliminarParte(historia, parte)
+                    nav('/mapa', { replace: true })
+                  } catch {
+                    setErrorBorrar('No se pudo eliminar. Revisa tu conexión e inténtalo otra vez.')
+                    setBorrando(false)
+                  }
+                }}
+              >
+                {borrando ? 'Eliminando…' : 'Eliminar'}
+              </Boton>
+              <Boton variante="secundario" onClick={() => setBorrar(false)}>
+                Cancelar
+              </Boton>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 className="text-[22px] font-bold">No puedes eliminar este eco</h2>
+            <p className="mt-1 text-[15px] text-texto2">
+              Otros estudiantes ya continuaron la historia a partir de tu parte. Si la borras, su historia quedaría incompleta.
+            </p>
+            <Boton className="mt-5" variante="secundario" onClick={() => setBorrar(false)}>
+              Entendido
+            </Boton>
+          </>
+        )}
+      </Modal>
       <ContinuarBloqueado
         abierto={bloqueo}
         faltan={partesPorLeer(historia, leidas)}

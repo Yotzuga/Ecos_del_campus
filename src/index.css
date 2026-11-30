@@ -137,6 +137,21 @@ body {
   background: var(--color-tinta);
   color: #fff;
 }
+.pin-insignia {
+  position: absolute;
+  left: 8px;
+  top: -24px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-error);
+  color: #fff;
+  border: 2px solid #fff;
+  font: 800 11px/16px 'Inter Variable', sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
 .eco-orbita {
   position: absolute;
   transform: translate(-50%, -50%);

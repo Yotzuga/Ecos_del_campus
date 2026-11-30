@@ -14,7 +14,7 @@ const SVG = {
   bandera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1"/></svg>',
 }
 
-function iconoLugar(l, estado, { seleccionado, etiqueta, numero }) {
+function iconoLugar(l, estado, { seleccionado, etiqueta, numero, insignia }) {
   const icono =
     numero != null
       ? `<b>${numero}</b>`
@@ -29,7 +29,7 @@ function iconoLugar(l, estado, { seleccionado, etiqueta, numero }) {
   return L.divIcon({
     className: '',
     iconSize: [0, 0],
-    html: `<div class="pin pin--${estado}${seleccionado ? ' pin--sel' : ''}${l.etiqueta === 'arriba' ? ' pin--arriba' : ''}">${halo}<span class="pin-punto">${icono}</span><span class="pin-etiqueta">${etiqueta ?? nombreMapa(l)}</span></div>`,
+    html: `<div class="pin pin--${estado}${seleccionado ? ' pin--sel' : ''}${l.etiqueta === 'arriba' ? ' pin--arriba' : ''}">${halo}<span class="pin-punto">${icono}</span>${insignia ? `<span class="pin-insignia" aria-label="${insignia} ecos nuevos">${insignia}</span>` : ''}<span class="pin-etiqueta">${etiqueta ?? nombreMapa(l)}</span></div>`,
   })
 }
 
@@ -51,6 +51,7 @@ export default function CampusMap({
   onSelect,
   etiquetaDe,
   numeroDe,
+  insigniaDe, // número de ecos sin leer en el punto
   pos,
   posSimulada = false,
   onMapClick,
@@ -119,7 +120,7 @@ export default function CampusMap({
     for (const l of lugares) {
       const estado = estadoDe(l)
       const m = L.marker(l.coords, {
-        icon: iconoLugar(l, estado, { seleccionado: seleccionado === l.id, etiqueta: etiquetaDe?.(l), numero: numeroDe?.(l) }),
+        icon: iconoLugar(l, estado, { seleccionado: seleccionado === l.id, etiqueta: etiquetaDe?.(l), numero: numeroDe?.(l), insignia: insigniaDe?.(l) }),
         draggable: arrastrable,
         keyboard: true,
         title: nombreLugar(l).replace(/ /g, ' '),
@@ -133,7 +134,7 @@ export default function CampusMap({
         })
       m.addTo(capa)
     }
-  }, [lugares, estadoDe, seleccionado, onSelect, etiquetaDe, numeroDe, arrastrable, onArrastrar])
+  }, [lugares, estadoDe, seleccionado, onSelect, etiquetaDe, numeroDe, insigniaDe, arrastrable, onArrastrar])
 
   // Toques en el mapa (para mover la ubicación simulada)
   useEffect(() => {

@@ -11,6 +11,8 @@ import {
   escucharEcos,
   escucharSesion,
   leerPerfil,
+  guardarLeidas,
+  borrarParte,
 } from './firebase'
 
 // En el celular: perfil, progreso de lectura, lugares desbloqueados, borradores y ajustes de prueba.
@@ -27,6 +29,7 @@ const INICIAL = {
   sim: { activo: false, pos: null }, // ubicación simulada (modo de prueba)
   borradores: {}, // textos guardados si falla la publicación
   ayudaVista: false,
+  tamLetra: 17, // tamaño del texto de los ecos (ajustable)
 }
 
 function cargar() {
@@ -68,16 +71,23 @@ export function EcosProvider({ children }) {
         }
         setPerfilListo(false)
         let perfil = null
+        let leidasNube = []
         try {
-          perfil = await leerPerfil(u.uid)
+          const r = await leerPerfil(u.uid)
+          perfil = r?.perfil ?? null
+          leidasNube = r?.leidas ?? []
         } catch {
           perfil = estadoRef.current.cuenta === u.uid ? estadoRef.current.perfil : null // sin señal: usa la copia local
         }
+        const unir = (a, b) => [...new Set([...a, ...b])]
         setEstado((s) =>
           s.cuenta === u.uid
-            ? { ...s, perfil }
-            : { ...INICIAL, coords: s.coords, sim: s.sim, ayudaVista: s.ayudaVista, cuenta: u.uid, perfil }, // otra cuenta: progreso limpio
+            ? { ...s, perfil, leidas: unir(s.leidas, leidasNube) }
+            : // otra cuenta: su propio progreso (el que guardó en la nube)
+              { ...INICIAL, coords: s.coords, sim: s.sim, ayudaVista: s.ayudaVista, tamLetra: s.tamLetra, cuenta: u.uid, perfil, leidas: leidasNube },
         )
+        // lo leído en este celular antes de registrarse también se guarda en la cuenta
+        if (perfil && estadoRef.current.cuenta === u.uid) guardarLeidas(estadoRef.current.leidas)
         setPerfilListo(true)
       }),
     [],
@@ -122,7 +132,7 @@ export function EcosProvider({ children }) {
 
   const salir = useCallback(async () => {
     await cerrarSesion()
-    setEstado((s) => ({ ...INICIAL, coords: s.coords, sim: s.sim, ayudaVista: s.ayudaVista }))
+    setEstado((s) => ({ ...INICIAL, coords: s.coords, sim: s.sim, ayudaVista: s.ayudaVista, tamLetra: s.tamLetra }))
   }, [])
 
   const desbloquear = useCallback(
@@ -131,8 +141,19 @@ export function EcosProvider({ children }) {
     [],
   )
 
-  const marcarLeida = useCallback(
-    (parteId) => setEstado((s) => (s.leidas.includes(parteId) ? s : { ...s, leidas: [...s.leidas, parteId] })),
+  const marcarLeida = useCallback((parteId) => {
+    if (estadoRef.current.leidas.includes(parteId)) return
+    setEstado((s) => (s.leidas.includes(parteId) ? s : { ...s, leidas: [...s.leidas, parteId] }))
+    if (estadoRef.current.perfil) guardarLeidas([parteId])
+  }, [])
+
+  const eliminarParte = useCallback(async (historia, parte) => {
+    const esNueva = !!historia.autor // las historias de ejemplo no tienen autor en la nube
+    await borrarParte({ parteId: parte.id, historiaId: historia.id, borrarHistoria: esNueva && historia.partes.length === 1 })
+  }, [])
+
+  const cambiarLetra = useCallback(
+    (d) => setEstado((s) => ({ ...s, tamLetra: Math.min(24, Math.max(14, (s.tamLetra ?? 17) + d)) })),
     [],
   )
 
@@ -203,6 +224,8 @@ export function EcosProvider({ children }) {
     registrar,
     desbloquear,
     marcarLeida,
+    eliminarParte,
+    cambiarLetra,
     publicarHistoria,
     continuarHistoria,
     guardarBorrador,
