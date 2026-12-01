@@ -206,7 +206,8 @@ export function EcosProvider({ children }) {
     } catch (e) {
       console.error('No se pudo borrar todo en la nube', e)
     } finally {
-      setEstado({ ...INICIAL, coords, sim })
+      // La ubicación simulada se apaga: el siguiente participante usa el GPS real
+      setEstado({ ...INICIAL, coords, sim: { activo: false, pos: sim.pos } })
       setPerfilListo(true)
     }
   }, [])
