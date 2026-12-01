@@ -109,10 +109,10 @@ export default function Eco() {
             <div className="mt-4 flex items-center justify-between">
               <TipoTag tipo={parte.tipo} />
               <span className="flex items-center gap-1" role="group" aria-label="Tamaño del texto">
-                <button onClick={() => cambiarLetra(-1)} className="grid h-9 min-w-9 place-items-center rounded-lg border border-borde px-2 text-[14px] font-bold active:bg-presionado" aria-label="Letra más pequeña">
+                <button onClick={() => cambiarLetra(-1)} className="grid h-11 min-w-11 place-items-center rounded-lg border border-borde px-2 text-[14px] font-bold active:bg-presionado" aria-label="Letra más pequeña">
                   A−
                 </button>
-                <button onClick={() => cambiarLetra(1)} className="grid h-9 min-w-9 place-items-center rounded-lg border border-borde px-2 text-[18px] font-bold active:bg-presionado" aria-label="Letra más grande">
+                <button onClick={() => cambiarLetra(1)} className="grid h-11 min-w-11 place-items-center rounded-lg border border-borde px-2 text-[18px] font-bold active:bg-presionado" aria-label="Letra más grande">
                   A+
                 </button>
               </span>

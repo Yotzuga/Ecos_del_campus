@@ -344,7 +344,7 @@ export default function Mapa() {
             {textoDistancia && <span className="text-texto2">· {textoDistancia}</span>}
             <button
               onClick={() => setParams({}, { replace: true })}
-              className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-presionado"
+              className="ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-presionado"
               aria-label="Cerrar"
             >
               <X size={18} />
@@ -506,7 +506,7 @@ export default function Mapa() {
             </div>
             <button
               onClick={() => nav('/mapa', { replace: true })}
-              className="grid size-9 place-items-center rounded-full bg-white/10"
+              className="grid size-11 place-items-center rounded-full bg-white/10"
               aria-label="Salir de la ruta"
             >
               <X size={18} />
