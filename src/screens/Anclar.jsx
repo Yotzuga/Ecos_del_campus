@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { FlaskConical, Hand, Keyboard, MapPin, ScanLine } from 'lucide-react'
+import { Hand, Keyboard, MapPin, ScanLine } from 'lucide-react'
 import { useEcos } from '../store'
 import CampusMap from '../components/CampusMap'
 import { Boton, TopBar } from '../components/ui'
@@ -80,13 +80,6 @@ export default function Anclar() {
           encuadre={encuadre}
           margenAbajo={60}
         />
-        {sim.activo && (
-          <div className="absolute inset-x-0 top-2 z-[800] flex justify-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-ambar-oscuro px-3 py-1.5 text-[12px] font-semibold text-white shadow">
-              <FlaskConical size={14} /> Ubicación simulada · toca el mapa para moverte
-            </span>
-          </div>
-        )}
       </div>
 
       <section className="z-[850] -mt-4 rounded-t-3xl bg-tarjeta px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgb(23_21_31/0.15)]">

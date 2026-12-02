@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   BookOpen,
   CircleCheck,
-  FlaskConical,
   Keyboard,
   LocateFixed,
   Lock,
@@ -32,7 +31,6 @@ export default function Mapa() {
     leidas,
     ultimoQR,
     sim,
-    simular,
     moverSimulacion,
     ayudaVista,
     marcarAyuda,
@@ -240,14 +238,6 @@ export default function Mapa() {
                 <I size={16} aria-hidden /> {txt}
               </button>
             ))}
-          </div>
-        )}
-        {sim.activo && (
-          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-ambar-oscuro px-3 py-1.5 text-[13px] font-semibold text-white shadow">
-            <FlaskConical size={15} /> {pos ? 'Ubicación simulada · toca el mapa para moverte' : 'Toca el mapa para ponerte ahí'}
-            <button onClick={() => simular(false)} className="ml-1 underline underline-offset-2">
-              Quitar
-            </button>
           </div>
         )}
         {fuera && !sim.activo && (
