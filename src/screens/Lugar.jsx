@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Keyboard, Lock, LockOpen, PenLine, ScanLine } from 'lucide-react'
+import { ChevronRight, Keyboard, Lock, LockOpen, PenLine, Route, ScanLine } from 'lucide-react'
 import { useEcos } from '../store'
 import { Autor, BottomNav, Boton, TipoTag, TopBar } from '../components/ui'
-import { partesEnLugar, qrReciente } from '../lib'
+import { colorAutor, leerSiguiendo, partesEnLugar, qrReciente } from '../lib'
 import { nombreLugar } from '../data/lugares'
 import { useIrAPublicar } from '../navegacion'
 
@@ -19,7 +19,12 @@ export default function Lugar() {
   const nav = useNavigate()
   const ir = useIrAPublicar()
   const lugar = lugares.find((l) => l.id === id)
-  const partes = lugar ? partesEnLugar(historias, lugar.id) : []
+  const todas = lugar ? partesEnLugar(historias, lugar.id) : []
+  // Historia que venía siguiendo: por la dirección (?siguiente=) o recordada al abrir el QR con la cámara
+  const recordada = leerSiguiendo()
+  const sigue = params.get('sigue') || params.get('siguiente') || recordada?.h || null
+  const esSeguida = (x) => x.historia.id === sigue
+  const partes = [...todas.filter(esSeguida), ...todas.filter((x) => !esSeguida(x))]
   const hecho = useRef(false)
 
   const c = (params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -37,8 +42,9 @@ export default function Lugar() {
     else if (para === 'continuar' && h) nav(`/continuar/${h}/${lugar.id}`, r)
     else if (para === 'continuar') nav(`/elegir?lugar=${lugar.id}`, r)
     else if (partes.length === 1) nav(`/eco/${partes[0].historia.id}/${partes[0].idx}`, r)
-    else nav(`/lugar/${lugar.id}`, r) // limpia el código de la dirección
-  }, [lugar, verificado, params, partes, desbloquear, nav])
+    else nav(`/lugar/${lugar.id}${sigue && partes.some(esSeguida) ? `?sigue=${sigue}` : ''}`, r) // limpia el código de la dirección
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lugar, verificado, params, partes, desbloquear, nav, sigue])
 
   if (!lugar)
     return (
@@ -90,13 +96,22 @@ export default function Lugar() {
           </h2>
         )}
         <ul className="mt-3 space-y-3">
-          {partes.map(({ historia, parte, idx }) => (
+          {partes.map(({ historia, parte, idx }) => {
+            const seguida = historia.id === sigue
+            const { color, suave } = colorAutor(historia.partes[0].autor.seudonimo)
+            return (
             <li key={parte.id}>
               <Link
                 to={`/eco/${historia.id}/${idx}`}
-                className="flex items-center gap-3 rounded-2xl border border-borde bg-tarjeta p-4 active:bg-presionado"
+                className={`flex items-center gap-3 rounded-2xl bg-tarjeta p-4 active:bg-presionado ${seguida ? 'border-[3px] shadow-md' : 'border border-borde'}`}
+                style={seguida ? { borderColor: color, background: suave } : undefined}
               >
                 <div className="min-w-0 flex-1">
+                  {seguida && (
+                    <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-tinta px-2.5 py-1 text-[12px] font-bold text-white">
+                      <Route size={13} aria-hidden /> Estás siguiendo esta historia
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     <TipoTag tipo={parte.tipo} />
                     <span className="text-[13px] text-texto2">
@@ -105,6 +120,11 @@ export default function Lugar() {
                     {(parte.propia || leidas.includes(parte.id)) && <span className="text-[12px] font-semibold text-exito">Leído</span>}
                   </div>
                   <div className="mt-1.5 text-[17px] font-semibold">{parte.titulo ?? historia.titulo}</div>
+                  {idx > 0 && (
+                    <div className="mt-0.5 text-[13px] text-texto2">
+                      Continúa «{historia.titulo}» de {historia.partes[0].autor.seudonimo}
+                    </div>
+                  )}
                   <div className="mt-1.5">
                     <Autor autor={parte.autor} />
                   </div>
@@ -112,7 +132,8 @@ export default function Lugar() {
                 <ChevronRight size={20} className="text-texto2" />
               </Link>
             </li>
-          ))}
+            )
+          })}
         </ul>
         <Boton variante={partes.length ? 'secundario' : 'primario'} icono={PenLine} className="mt-5" onClick={() => ir.iniciar(lugar.id)}>
           Iniciar una historia aquí

@@ -131,8 +131,13 @@ body {
   top: auto;
   bottom: 22px;
 }
+.pin--arriba.pin--siguiente .pin-etiqueta {
+  top: auto;
+  bottom: 30px;
+}
 .pin--siguiente .pin-etiqueta {
-  top: 36px;
+  top: 30px;
+  bottom: auto;
   z-index: 2;
   background: var(--color-tinta);
   color: #fff;

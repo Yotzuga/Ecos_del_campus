@@ -48,11 +48,15 @@ export default function Eco() {
     if (!ir.continuar(historia)) setBloqueo(true)
   }
 
-  const seguir = () => {
-    const sig = historia.partes[idx + 1]
-    if (!bloqueada(sig)) nav(`/eco/${historia.id}/${idx + 1}`)
-    else nav(`/mapa?siguiente=${historia.id}&parte=${idx + 1}`)
+  // Ir a cualquier parte de la cadena (adelante o atrás): si se puede leer, se abre;
+  // si no, se muestra en el mapa cómo llegar.
+  const irAParte = (j) => {
+    if (j === idx) return
+    const p = historia.partes[j]
+    if (!bloqueada(p)) nav(`/eco/${historia.id}/${j}`)
+    else nav(`/mapa?siguiente=${historia.id}&parte=${j}`)
   }
+  const seguir = () => irAParte(idx + 1)
 
   return (
     <main className="min-h-dvh pb-[220px]">
@@ -72,7 +76,7 @@ export default function Eco() {
         }
       />
       <div className="px-4">
-        <Cadena historia={historia} lugares={lugares} actual={idx} bloqueada={bloqueada} />
+        <Cadena historia={historia} lugares={lugares} actual={idx} bloqueada={bloqueada} onParte={irAParte} />
 
         {!abierta ? (
           <section className="mt-6 rounded-3xl border border-borde bg-tarjeta p-5">
@@ -91,7 +95,7 @@ export default function Eco() {
               <Boton icono={Navigation} onClick={() => nav(`/mapa?siguiente=${historia.id}&parte=${idx}`)}>
                 Cómo llegar
               </Boton>
-              <Boton variante="secundario" icono={ScanLine} onClick={() => nav('/escanear')}>
+              <Boton variante="secundario" icono={ScanLine} onClick={() => nav(`/escanear?siguiente=${historia.id}&parte=${idx}`)}>
                 Escanear QR
               </Boton>
             </div>

@@ -91,3 +91,28 @@ export function posicionesOrbita(lugar, partes) {
     return [lugar.coords[0] + (m * Math.sin(ang)) / 111320, lugar.coords[1] + (m * Math.cos(ang)) / 108860]
   })
 }
+
+/* Historia que el usuario está siguiendo (sobrevive a abrir el QR con la cámara del celular). */
+const CLAVE_SIGUIENDO = 'ecos-siguiendo'
+export function guardarSiguiendo(h, parte) {
+  try {
+    localStorage.setItem(CLAVE_SIGUIENDO, JSON.stringify({ h, parte, t: Date.now() }))
+  } catch {
+    /* sin almacenamiento: no pasa nada */
+  }
+}
+export function leerSiguiendo() {
+  try {
+    const s = JSON.parse(localStorage.getItem(CLAVE_SIGUIENDO))
+    return s && Date.now() - s.t < 2 * 60 * 60 * 1000 ? s : null
+  } catch {
+    return null
+  }
+}
+export function olvidarSiguiendo() {
+  try {
+    localStorage.removeItem(CLAVE_SIGUIENDO)
+  } catch {
+    /* nada */
+  }
+}

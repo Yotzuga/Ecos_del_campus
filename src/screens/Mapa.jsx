@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   BookOpen,
@@ -20,7 +20,7 @@ import {
 import { useEcos } from '../store'
 import CampusMap from '../components/CampusMap'
 import { Avatar, BottomNav, Boton, Cadena, EtapaTag, Modal, TipoTag } from '../components/ui'
-import { colorAutor, distancia, formatoMetros, minutosAPie, partesEnLugar, posicionesOrbita, puedeLeer, qrReciente } from '../lib'
+import { colorAutor, distancia, formatoMetros, minutosAPie, partesEnLugar, posicionesOrbita, puedeLeer, qrReciente, guardarSiguiendo, leerSiguiendo, olvidarSiguiendo } from '../lib'
 import { nombreLugar, nombreMapa, RADIO_PROXIMIDAD_M } from '../data/lugares'
 import { useUbicacion } from '../usePosicion'
 import { useIrAPublicar } from '../navegacion'
@@ -57,6 +57,17 @@ export default function Mapa() {
   const siguiente = sigH && sigH.partes[sigIdx] ? { historia: sigH, idx: sigIdx, parte: sigH.partes[sigIdx] } : null
   const lugarSig = siguiente && lugares.find((l) => l.id === siguiente.parte.lugar)
   const lugarPrev = siguiente && lugares.find((l) => l.id === siguiente.historia.partes[sigIdx - 1]?.lugar)
+  useEffect(() => {
+    if (siguiente) guardarSiguiendo(siguiente.historia.id, siguiente.idx)
+  }, [siguiente?.historia.id, siguiente?.idx]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Historia que se venía siguiendo (para resaltarla en la lista de un punto)
+  const sigue = params.get('sigue') || leerSiguiendo()?.h || null
+  const irAParte = (historia, j) => {
+    const p = historia.partes[j]
+    if (puedeLeer(p, ultimoQR, leidas)) nav(`/eco/${historia.id}/${j}`)
+    else nav(`/mapa?siguiente=${historia.id}&parte=${j}`)
+  }
+  const escanearSiguiendo = siguiente ? `/escanear?siguiente=${siguiente.historia.id}&parte=${siguiente.idx}` : '/escanear'
 
   const estadoDe = useCallback(
     (l) => {
@@ -211,7 +222,7 @@ export default function Mapa() {
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[800] flex flex-col items-center gap-2 p-3 pt-[max(12px,env(safe-area-inset-top))]">
         {siguiente ? (
           <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-exito/30 bg-exito-suave px-3 py-1.5 text-[13px] font-semibold text-exito shadow">
-            <CircleCheck size={15} /> Parte {sigIdx} leída · {nombreLugar(lugarPrev)}
+            <CircleCheck size={15} /> Siguiendo «{siguiente.historia.titulo}» · Parte {sigIdx + 1}
           </div>
         ) : (
           <div className="pointer-events-auto flex rounded-full bg-tarjeta/95 p-1 text-[14px] font-semibold shadow" role="tablist">
@@ -358,6 +369,7 @@ export default function Mapa() {
                 lugares={lugares}
                 actual={actualSel.idx}
                 bloqueada={(p) => !puedeLeer(p, ultimoQR, leidas)}
+                onParte={(j) => j !== actualSel.idx && irAParte(actualSel.historia, j)}
               />
               <div className="mt-2 flex items-center gap-2">
                 <TipoTag tipo={actualSel.parte.tipo} />
@@ -371,7 +383,7 @@ export default function Mapa() {
                   Leer el eco
                 </Boton>
               ) : (
-                <Boton className="mt-3 !h-12" icono={ScanLine} onClick={() => nav('/escanear')}>
+                <Boton className="mt-3 !h-12" icono={ScanLine} onClick={() => nav(`/escanear?siguiente=${actualSel.historia.id}&parte=${actualSel.idx}`)}>
                   Escanear el QR para leer
                 </Boton>
               )}
@@ -396,19 +408,27 @@ export default function Mapa() {
                 {partesSel.length} {partesSel.length === 1 ? 'eco orbita' : 'ecos orbitan'} este punto
               </p>
               <ul className="mt-2 space-y-2">
-                {partesSel.map((x) => {
+                {[...partesSel.filter((x) => x.historia.id === sigue), ...partesSel.filter((x) => x.historia.id !== sigue)].map((x) => {
                   const libre = puedeLeer(x.parte, ultimoQR, leidas)
                   const { color } = colorAutor(x.parte.autor.seudonimo)
+                  const seguida = x.historia.id === sigue
+                  const cs = colorAutor(x.historia.partes[0].autor.seudonimo)
                   return (
                     <li key={x.parte.id}>
                       <button
                         onClick={() => setEcoSel(x.parte.id)}
-                        className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left ${
-                          ecoSel === x.parte.id ? 'border-tinta' : 'border-borde'
+                        className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left ${
+                          seguida ? 'border-[3px] shadow-md' : `border-2 ${ecoSel === x.parte.id ? 'border-tinta' : 'border-borde'}`
                         } bg-papel/60 active:bg-presionado`}
+                        style={seguida ? { borderColor: cs.color, background: cs.suave } : undefined}
                       >
                         <span className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
                         <span className="min-w-0 flex-1">
+                          {seguida && (
+                            <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-tinta px-2 py-0.5 text-[11px] font-bold text-white">
+                              <Route size={12} aria-hidden /> Estás siguiendo esta historia
+                            </span>
+                          )}
                           <span className="flex items-center gap-2">
                             <TipoTag tipo={x.parte.tipo} />
                             <span className="text-[12px] text-texto2">
@@ -416,6 +436,11 @@ export default function Mapa() {
                             </span>
                           </span>
                           <span className="mt-1 block truncate text-[16px] font-semibold">{x.parte.titulo ?? x.historia.titulo}</span>
+                          {x.idx > 0 && (
+                            <span className="block truncate text-[12px] text-texto2">
+                              Continúa «{x.historia.titulo}»
+                            </span>
+                          )}
                           <span className="block text-[13px] text-texto2">{x.parte.autor.seudonimo}</span>
                         </span>
                         {x.parte.propia || leidas.includes(x.parte.id) ? (
@@ -498,21 +523,29 @@ export default function Mapa() {
               <Route size={20} aria-hidden />
             </span>
             <div className="flex-1">
-              <h2 className="text-[17px] font-semibold">La historia continúa en {nombreLugar(lugarSig)}</h2>
+              <p className="text-[12px] font-semibold tracking-wide text-ambar uppercase">Estás siguiendo</p>
+              <p className="text-[15px] leading-snug font-bold">
+                «{siguiente.historia.titulo}»
+                <span className="font-normal text-niebla"> de {siguiente.historia.partes[0].autor.seudonimo}</span>
+              </p>
+              <h2 className="mt-1.5 text-[17px] font-semibold">Continúa en {nombreLugar(lugarSig)}</h2>
               <p className="text-[14px] text-niebla">
                 Parte {sigIdx + 1} de {siguiente.historia.partes.length}
                 {distSig != null && ` · ${formatoMetros(distSig)} · ${minutosAPie(distSig)} min a pie`}
               </p>
             </div>
             <button
-              onClick={() => nav('/mapa', { replace: true })}
+              onClick={() => {
+                olvidarSiguiendo()
+                nav('/mapa', { replace: true })
+              }}
               className="grid size-11 place-items-center rounded-full bg-white/10"
               aria-label="Salir de la ruta"
             >
               <X size={18} />
             </button>
           </div>
-          <Boton className="mt-4" icono={ScanLine} onClick={() => nav('/escanear')}>
+          <Boton className="mt-4" icono={ScanLine} onClick={() => nav(escanearSiguiendo)}>
             Escanear al llegar
           </Boton>
         </section>

@@ -153,7 +153,7 @@ export function Autor({ autor, esTu = false }) {
 }
 
 /* ---------- Cadena de partes (colores por autor) ---------- */
-export function Cadena({ historia, lugares, actual = -1, bloqueada = () => false, extra = null, todasLeidas = false }) {
+export function Cadena({ historia, lugares, actual = -1, bloqueada = () => false, extra = null, todasLeidas = false, onParte = null }) {
   const items = historia.partes.map((p, i) => ({
     n: i + 1,
     seudonimo: p.autor.seudonimo,
@@ -166,11 +166,14 @@ export function Cadena({ historia, lugares, actual = -1, bloqueada = () => false
       {items.map((it, i) => {
         const { color, suave } = colorAutor(it.extra ? extra.colorDe : it.seudonimo)
         const activo = i === actual || it.extra
+        const clicable = !!onParte && !it.extra
+        const Tarjeta = clicable ? 'button' : 'div'
         return (
           <li key={i} className="flex shrink-0 items-center gap-1.5">
             {i > 0 && <ArrowRight size={14} className="text-texto2" aria-hidden />}
-            <div
-              className={`min-w-[104px] rounded-xl border-2 px-2.5 py-1.5 ${it.extra ? 'border-dashed' : ''}`}
+            <Tarjeta
+              {...(clicable ? { type: 'button', onClick: () => onParte(i), 'aria-label': `Parte ${it.n} de ${it.seudonimo}, en ${nombreCorto(it.lugar)}${it.bloq ? ': ver cómo llegar' : ''}` } : {})}
+              className={`min-w-[104px] text-left ${clicable ? 'cursor-pointer active:scale-[0.98] transition' : ''} rounded-xl border-2 px-2.5 py-1.5 ${it.extra ? 'border-dashed' : ''}`}
               style={{
                 borderColor: activo ? color : 'var(--color-borde)',
                 background: activo ? suave : 'var(--color-tarjeta)',
@@ -187,7 +190,10 @@ export function Cadena({ historia, lugares, actual = -1, bloqueada = () => false
               <div className="flex items-center gap-0.5 text-[11px] text-texto2">
                 <MapPin size={11} aria-hidden /> {nombreCorto(it.lugar)}
               </div>
-            </div>
+              {clicable && i !== actual && (
+                <div className="mt-0.5 text-[11px] font-semibold text-ambar-oscuro">{it.bloq ? 'Cómo llegar →' : 'Leer →'}</div>
+              )}
+            </Tarjeta>
           </li>
         )
       })}
