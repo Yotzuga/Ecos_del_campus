@@ -310,9 +310,10 @@ export default function Mapa() {
         </div>
       )}
       {!lugarSel && !siguiente && errorPos && !sim.activo && (
-        <p className="absolute inset-x-4 bottom-[150px] z-[800] rounded-xl bg-tinta/90 px-3 py-2 text-center text-[13px] text-white">
+        <div className="absolute inset-x-4 bottom-[150px] z-[800] rounded-xl bg-tinta/90 px-3 py-2 text-center text-[13px] leading-snug text-white" role="status">
           {errorPos}
-        </p>
+          <span className="mt-1 block text-[12px] text-niebla">Sin ubicación igual puedes escanear el QR del letrero.</span>
+        </div>
       )}
 
       {/* Ayuda la primera vez */}
